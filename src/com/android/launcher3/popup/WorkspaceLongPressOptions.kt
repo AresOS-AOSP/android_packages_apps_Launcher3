@@ -21,6 +21,7 @@ import android.content.Intent
 import android.text.TextUtils
 import android.view.View
 import android.widget.Toast
+import com.android.internal.util.crdroid.Utils
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.Flags
 import com.android.launcher3.Launcher
@@ -184,7 +185,8 @@ object WorkspaceLongPressOptions {
                 .putExtra(EXTRA_WALLPAPER_OFFSET, launcher.workspace.wallpaperOffsetForCenterPage)
                 .putExtra(EXTRA_WALLPAPER_LAUNCH_SOURCE, "app_launched_launcher")
                 .putExtra(EXTRA_WALLPAPER_FLAVOR, "focus_wallpaper")
-        val pickerPackage = launcher.getString(R.string.wallpaper_picker_package)
+        val isGoogleWpInstalled = Utils.isPackageInstalled(v.context, GOOGLE_WP_PKG)
+        val pickerPackage = if (isGoogleWpInstalled) GOOGLE_WP_PKG else DEFAULT_WP_PKG
         if (!TextUtils.isEmpty(pickerPackage)) {
             intent.setPackage(pickerPackage)
         }
@@ -246,4 +248,6 @@ object WorkspaceLongPressOptions {
     private const val EXTRA_WALLPAPER_FLAVOR = "com.android.launcher3.WALLPAPER_FLAVOR"
     // An intent extra to indicate the launch source by launcher.
     private const val EXTRA_WALLPAPER_LAUNCH_SOURCE = "com.android.wallpaper.LAUNCH_SOURCE"
+    private const val DEFAULT_WP_PKG = "com.android.wallpaper"
+    private const val GOOGLE_WP_PKG = "com.google.android.apps.wallpaper"
 }
