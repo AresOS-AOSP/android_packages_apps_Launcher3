@@ -28,6 +28,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -152,12 +153,12 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
-    private Button mSplitButton;
+    private View mSplitButton;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
      * mActionButtons, since it is the sole button that appears for a grouped task.
      */
-    private Button mSaveAppPairButton;
+    private View mSaveAppPairButton;
 
     @ActionsHiddenFlags
     private int mHiddenFlags;
@@ -246,7 +247,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
         mSaveAppPairButton = findViewById(R.id.action_save_app_pair);
-        TypefaceUtils.setTypeface(mSaveAppPairButton, FontFamily.GSF_LABEL_LARGE);
+        if (mSaveAppPairButton instanceof Button) {
+            TypefaceUtils.setTypeface((Button) mSaveAppPairButton, FontFamily.GSF_LABEL_LARGE);
+        }
         // Initialize a list to hold alphas for mActionButtons and any group action buttons.
         mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
         mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
@@ -337,7 +340,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
 
         View clearallButton = findViewById(R.id.action_clear_all);
-        View clearallButtonSpace = findViewById(R.id.action_clear_all_space);
+        View clearallButtonSpace = findViewById(R.id.clear_all_container);
         if (clearallButton != null) {
             clearallButton.setOnClickListener(this);
             clearallButton.setVisibility(mClearAll ? VISIBLE : GONE);
@@ -512,7 +515,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         if (mSplitButton.getVisibility() != desiredVisibility) {
             View splitButtonSpace = findViewById(R.id.action_split_space);
             mSplitButton.setVisibility(desiredVisibility);
-            splitButtonSpace.setVisibility(desiredVisibility);
+            if (splitButtonSpace != null) {
+                splitButtonSpace.setVisibility(desiredVisibility);
+            }
             mActionButtons.requestLayout();
         }
     }
@@ -607,15 +612,20 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         int splitIconRes = dp.getSysuiProfile().isLeftRightSplit()
                 ? R.drawable.ic_split_horizontal
                 : R.drawable.ic_split_vertical;
-        if (mSplitButton != null) {
-            mSplitButton.setCompoundDrawablesRelativeWithIntrinsicBounds(splitIconRes, 0, 0, 0);
+        if (mSplitButton instanceof ImageButton) {
+            ((ImageButton) mSplitButton).setImageResource(splitIconRes);
+        } else if (mSplitButton instanceof Button) {
+            ((Button) mSplitButton).setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    splitIconRes, 0, 0, 0);
         }
 
         int appPairIconRes = dp.getSysuiProfile().isLeftRightSplit()
                 ? R.drawable.ic_save_app_pair_left_right
                 : R.drawable.ic_save_app_pair_up_down;
-        if (mSaveAppPairButton != null) {
-            mSaveAppPairButton.setCompoundDrawablesRelativeWithIntrinsicBounds(
+        if (mSaveAppPairButton instanceof ImageButton) {
+            ((ImageButton) mSaveAppPairButton).setImageResource(appPairIconRes);
+        } else if (mSaveAppPairButton instanceof Button) {
+            ((Button) mSaveAppPairButton).setCompoundDrawablesRelativeWithIntrinsicBounds(
                     appPairIconRes, 0, 0, 0);
         }
     }
