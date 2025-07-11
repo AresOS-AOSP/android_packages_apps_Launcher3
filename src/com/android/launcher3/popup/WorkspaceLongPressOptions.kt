@@ -33,7 +33,6 @@ import com.android.launcher3.config.FeatureFlags
 import com.android.launcher3.homescreenfiles.HomeScreenFilesProvider
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUpdate.Extras.Companion.builder
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.IGNORE
-import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_CREATE_NEW_FOLDER_BUTTON_TAP_OR_LONGPRESS
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SETTINGS_BUTTON_TAP_OR_LONGPRESS
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS
@@ -96,20 +95,6 @@ object WorkspaceLongPressOptions {
                 }
             )
         }
-
-        add(
-            PopupData(
-                R.drawable.ic_apps,
-                R.string.all_apps_button_label,
-                SYSTEM_SHORTCUT,
-                LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS,
-            ) { ac, _, _ ->
-                (ac as? Launcher)?.apply {
-                    activityComponent.keyboardStateManager.launchedFromA11y = true
-                    stateManager.goToState(LauncherState.ALL_APPS)
-                }
-            }
-        )
 
         if (Flags.condoPlanner()) {
             add(
