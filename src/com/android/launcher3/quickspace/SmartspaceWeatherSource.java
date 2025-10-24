@@ -76,7 +76,10 @@ public class SmartspaceWeatherSource {
     private final SmartspaceSession.OnTargetsAvailableListener mTargetsListener =
             this::onTargetsAvailable;
 
-    private SmartspaceSession mSession;
+    private volatile SmartspaceSession mSession;
+    private volatile Weather mPendingWeather;
+
+    private final Runnable mApplyWeatherRunnable = this::applyWeather;
 
     // Main thread state
     private Weather mWeather;
@@ -108,7 +111,7 @@ public class SmartspaceWeatherSource {
     }
 
     public SmartspaceWeatherSource(Context context, Listener listener) {
-        mContext = context;
+        mContext = context.getApplicationContext();
         mListener = listener;
     }
 
@@ -148,6 +151,8 @@ public class SmartspaceWeatherSource {
     private void closeSession() {
         final SmartspaceSession session = mSession;
         mSession = null;
+        MAIN_EXECUTOR.getHandler().removeCallbacks(mApplyWeatherRunnable);
+        mPendingWeather = null;
         if (session == null) return;
         try {
             session.removeOnTargetsAvailableListener(mTargetsListener);
@@ -214,7 +219,17 @@ public class SmartspaceWeatherSource {
         }
     }
 
+    private void applyWeather() {
+        final Weather result = mPendingWeather;
+        mPendingWeather = null;
+        if (mSession == null) return;
+        if (result == null ? mWeather == null : result.sameAs(mWeather)) return;
+        mWeather = result;
+        mListener.onSmartspaceWeatherChanged();
+    }
+
     private void onTargetsAvailable(List<SmartspaceTarget> targets) {
+        if (mSession == null) return;
         Weather weather = null;
         final boolean debug = Log.isLoggable(DEBUG_TAG, Log.DEBUG);
         if (debug) dumpTargets(targets);
@@ -229,13 +244,10 @@ public class SmartspaceWeatherSource {
                 if (weather != null) break;
             }
         }
-        final Weather result = weather;
-        MAIN_EXECUTOR.execute(() -> {
-            if (mSession == null) return;
-            if (result == null ? mWeather == null : result.sameAs(mWeather)) return;
-            mWeather = result;
-            mListener.onSmartspaceWeatherChanged();
-        });
+        if (mSession == null) return;
+        mPendingWeather = weather;
+        MAIN_EXECUTOR.getHandler().removeCallbacks(mApplyWeatherRunnable);
+        MAIN_EXECUTOR.execute(mApplyWeatherRunnable);
     }
 
     private Weather parse(SmartspaceTarget target) {

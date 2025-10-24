@@ -39,7 +39,7 @@ import com.android.launcher3.quickspace.receivers.QuickSpaceActionReceiver;
 
 public class QuickEventsController {
 
-    private final Context mContext;
+    private final Context mAppContext;
     private final Resources mResources;
 
     private String mEventTitle;
@@ -50,6 +50,7 @@ public class QuickEventsController {
     private Drawable mEventSubIcon = null;
 
     private boolean mIsQuickEvent = false;
+    private boolean mDestroyed = false;
 
     private final Map<Integer, String[]> mCachedPSAMap = new HashMap<>();
 
@@ -65,25 +66,29 @@ public class QuickEventsController {
     private boolean mPlayingActive = false;
 
     public QuickEventsController(Context context) {
-        mContext = context;
-        mResources = context.getResources();
+        mAppContext = context.getApplicationContext();
+        mResources = mAppContext.getResources();
     }
 
     public void initQuickEvents() {
+        if (mDestroyed) return;
         updateQuickEvents();
     }
 
     public void updateQuickEvents() {
+        if (mDestroyed) return;
         nowPlayingEvent();
         initNowPlayingEvent();
         psonalityEvent();
     }
 
     public void updatePsonality() {
+        if (mDestroyed) return;
         psonalityEvent();
     }
 
     private void nowPlayingEvent() {
+        if (mDestroyed) return;
         if (mEventNowPlaying && !mPlayingActive) {
             mIsQuickEvent = false;
             mEventNowPlaying = false;
@@ -91,7 +96,7 @@ public class QuickEventsController {
     }
 
     private void initNowPlayingEvent() {
-        if (!LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING.get(mContext)) return;
+        if (mDestroyed || !LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING.get(mAppContext)) return;
 
         if (!mPlayingActive) return;
 
@@ -125,9 +130,10 @@ public class QuickEventsController {
     }
 
     private void psonalityEvent() {
+        if (mDestroyed) return;
         if (mEventNowPlaying) return;
 
-	    mEventTitle = formatDateTime(mContext);
+        mEventTitle = formatDateTime(mAppContext);
         mEventTitleSubAction = QuickSpaceActionReceiver.getCalendarAction();
 
         int hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
@@ -152,7 +158,7 @@ public class QuickEventsController {
             mClockExt = mResources.getString(R.string.quickspace_ext_two);
         }
 
-        if (!LauncherPrefs.SHOW_QUICKSPACE_PSONALITY.get(mContext)) {
+        if (!LauncherPrefs.SHOW_QUICKSPACE_PSONALITY.get(mAppContext)) {
             mIsQuickEvent = false;
             return;
         }
@@ -166,7 +172,7 @@ public class QuickEventsController {
         } else if (luckNumber == 7) {
             mPSAStr = mResources.getStringArray(R.array.quickspace_psa_random);
             mEventTitleSub = mPSAStr[getLuckyNumber(0, mPSAStr.length - 1)];
-            mEventSubIcon = ContextCompat.getDrawable(mContext, R.drawable.ic_quickspace_crdroid);
+            mEventSubIcon = ContextCompat.getDrawable(mAppContext, R.drawable.ic_quickspace_crdroid);
             mIsQuickEvent = true;
             return;
         }
@@ -198,31 +204,31 @@ public class QuickEventsController {
     }
 
     public boolean isQuickEvent() {
-        return mIsQuickEvent;
+        return !mDestroyed && mIsQuickEvent;
     }
 
     public String getTitle() {
-        return mEventTitle;
+        return mDestroyed ? "" : mEventTitle;
     }
 
     public String getActionTitle() {
-        return mEventTitleSub;
+        return mDestroyed ? "" : mEventTitleSub;
     }
 
     public String getClockExt() {
-        return mClockExt;
+        return mDestroyed ? "" : mClockExt;
     }
 
     public String getGreetings() {
-        return mGreetings;
+        return mDestroyed ? "" : mGreetings;
     }
 
     public OnClickListener getAction() {
-        return mEventTitleSubAction;
+        return mDestroyed ? null : mEventTitleSubAction;
     }
 
     public Drawable getActionIcon() {
-        return mEventSubIcon;
+        return mDestroyed ? null : mEventSubIcon;
     }
 
     public int getLuckyNumber(int max) {
@@ -230,11 +236,13 @@ public class QuickEventsController {
     }
 
     public int getLuckyNumber(int min, int max) {
+        if (max < min) return min;
         return ThreadLocalRandom.current().nextInt(min, max + 1);
     }
 
     public boolean setMediaInfo(String title, String artist, boolean activePlayback,
             Drawable mediaIcon, OnClickListener launchMediaApp) {
+        if (mDestroyed) return false;
         if (mPlayingActive == activePlayback && mMediaIcon == mediaIcon
                 && mLaunchMediaApp == launchMediaApp
                 && TextUtils.equals(mNowPlayingTitle, title)
@@ -250,13 +258,34 @@ public class QuickEventsController {
     }
 
     public boolean isNowPlaying() {
-        return mPlayingActive;
+        return !mDestroyed && mPlayingActive;
     }
 
     private String[] getCachedArray(int resId) {
+        if (mDestroyed) return null;
         if (!mCachedPSAMap.containsKey(resId)) {
             mCachedPSAMap.put(resId, mResources.getStringArray(resId));
         }
         return mCachedPSAMap.get(resId);
+    }
+
+    public void destroy() {
+        if (mDestroyed) return;
+        mDestroyed = true;
+        mIsQuickEvent = false;
+        mEventNowPlaying = false;
+        mPlayingActive = false;
+        mEventTitleSubAction = null;
+        mEventSubIcon = null;
+        mEventTitle = null;
+        mEventTitleSub = null;
+        mGreetings = null;
+        mClockExt = null;
+        mPSAStr = null;
+        mNowPlayingTitle = null;
+        mNowPlayingArtist = null;
+        mMediaIcon = null;
+        mLaunchMediaApp = null;
+        mCachedPSAMap.clear();
     }
 }
