@@ -22,13 +22,14 @@ import android.content.Context
 import io.chaldeaprjkt.seraphixgoogle.SeraphixCompanion.isPackageEnabled
 
 class SeraphixDataProvider(
-    private val context: Context,
+    context: Context,
     private val hostId: Int,
     hostWidgetId: Int = -1
 ) {
-    private val widgetManager by lazy { AppWidgetManager.getInstance(context) }
-    private val widgetHost by lazy { EphemeralWidgetHostGoogle(context, hostId) }
-    private lateinit var widgetHostView: EphemeralWidgetHostViewGoogle
+    private val appContext: Context = context.applicationContext
+    private val widgetManager by lazy { AppWidgetManager.getInstance(appContext) }
+    private val widgetHost by lazy { EphemeralWidgetHostGoogle(appContext, hostId) }
+    private var widgetHostView: EphemeralWidgetHostViewGoogle? = null
     private val smartspaceProviderComponent = ComponentName(QSB_PACKAGE, SMARTSPACE_PROVIDER)
     private var widgetId = hostWidgetId
     private var isWidgetBound = false
@@ -62,7 +63,7 @@ class SeraphixDataProvider(
             pauseListening()
             isWidgetBound = false
         }
-        if (!context.isPackageEnabled(QSB_PACKAGE)) return false
+        if (!appContext.isPackageEnabled(QSB_PACKAGE)) return false
         val providerInfo = findProviderInfo() ?: return false
 
         val existing = if (widgetId > -1) widgetManager.getAppWidgetInfo(widgetId) else null
@@ -81,23 +82,24 @@ class SeraphixDataProvider(
 
         onBounded?.onBound(widgetId)
         resumeListening()
-        widgetHostView = widgetHost.createView(context, widgetId, providerInfo)
+        widgetHostView?.setOnUpdateAppWidget(null)
+        widgetHostView = widgetHost.createView(appContext, widgetId, providerInfo)
                 as EphemeralWidgetHostViewGoogle
         return true
     }
 
     /** Launches the weather action of the hosted widget. Returns false if unavailable. */
     fun launchWeather(): Boolean =
-        isWidgetBound && ::widgetHostView.isInitialized && widgetHostView.performWeatherClick()
+        isWidgetBound && widgetHostView?.performWeatherClick() == true
 
     @JvmOverloads
     fun unbind(deleteHost: Boolean = true) {
+        widgetHost.setOnDataUpdated(null)
+        widgetHostView?.setOnUpdateAppWidget(null)
+        widgetHostView = null
         if (!isWidgetBound) return
         pauseListening()
         if (deleteHost) widgetHost.deleteHost()
-        if (::widgetHostView.isInitialized) {
-            widgetHostView.setOnUpdateAppWidget(null)
-        }
         isWidgetBound = false
     }
 

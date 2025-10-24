@@ -138,6 +138,9 @@ class EphemeralWidgetHostViewGoogle(context: Context?) : AppWidgetHostView(conte
 
     fun setOnUpdateAppWidget(listener: DataProviderListener? = null): EphemeralWidgetHostViewGoogle {
         this.listener = listener
+        if (listener == null) {
+            weatherClickTarget = null
+        }
         return this
     }
 

@@ -39,6 +39,8 @@ import com.android.launcher3.util.MediaSessionManagerHelper;
 import io.chaldeaprjkt.seraphixgoogle.SeraphixDataProvider;
 import io.chaldeaprjkt.seraphixgoogle.DataProviderListener;
 
+import java.lang.ref.WeakReference;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -50,15 +52,16 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
 
     private static final String TAG = "Launcher3:QuickspaceController";
 
-    private final List<OnDataListener> mListeners = new CopyOnWriteArrayList<>();
+    private final List<WeakReference<OnDataListener>> mListeners = new CopyOnWriteArrayList<>();
     private final Context mContext;
-    private final Map<String, Integer> mConditionMap;
+    private static final Map<String, Integer> CONDITION_MAP = initializeConditionMap();
     private QuickEventsController mEventsController;
     private OmniJawsClient mWeatherClient;
     private OmniJawsClient.WeatherInfo mWeatherInfo;
     private Drawable mConditionImage;
     private boolean mOmniRegistered = false;
     private boolean mMediaRegistered = false;
+    private volatile boolean mDestroyed = false;
 
     private static final long PSA_UPDATE_DELAY_MS = 3 * 60 * 1000;
     private static final int SERAPHIX_HOST_ID = 1022;
@@ -81,31 +84,59 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     private final MediaSessionManagerHelper mMediaSessionHelper;
     private final OnClickListener mLaunchMediaApp;
 
+    private volatile OmniJawsClient.WeatherInfo mPendingWeatherInfo;
+    private volatile Drawable mPendingConditionImage;
+
     private final Runnable mOnDataUpdatedRunnable = new Runnable() {
             @Override
             public void run() {
-                for (OnDataListener list : mListeners) {
-                    list.onDataUpdated();
+                if (mDestroyed) return;
+                boolean needsPrune = false;
+                for (WeakReference<OnDataListener> ref : mListeners) {
+                    OnDataListener listener = ref.get();
+                    if (listener == null) {
+                        needsPrune = true;
+                    } else {
+                        listener.onDataUpdated();
+                    }
                 }
+                if (needsPrune) {
+                    pruneListeners();
+                }
+            }
+        };
+
+    private final Runnable mApplyWeatherRunnable = new Runnable() {
+            @Override
+            public void run() {
+                final OmniJawsClient.WeatherInfo info = mPendingWeatherInfo;
+                final Drawable image = mPendingConditionImage;
+                mPendingWeatherInfo = null;
+                mPendingConditionImage = null;
+                if (mDestroyed || mWeatherClient == null) return;
+                mWeatherInfo = info;
+                if (info != null) mConditionImage = image;
+                notifyListeners();
             }
         };
 
     private final Runnable mWeatherRunnable = new Runnable() {
             @Override
             public void run() {
+                if (mDestroyed) return;
                 try {
                     final OmniJawsClient client = mWeatherClient;
                     if (client == null) return;
                     client.queryWeather(mContext);
+                    if (mDestroyed) return;
                     final OmniJawsClient.WeatherInfo info = client.getWeatherInfo();
                     final Drawable image = (info == null) ? null
                             : client.getWeatherConditionImage(mContext, info.conditionCode);
-                    mHandler.post(() -> {
-                        if (mWeatherClient == null) return;
-                        mWeatherInfo = info;
-                        if (info != null) mConditionImage = image;
-                        notifyListeners();
-                    });
+                    if (mDestroyed) return;
+                    mPendingWeatherInfo = info;
+                    mPendingConditionImage = image;
+                    mHandler.removeCallbacks(mApplyWeatherRunnable);
+                    mHandler.post(mApplyWeatherRunnable);
                 } catch (Exception e) {
                     Log.w(TAG, "weather query failed", e);
                 }
@@ -116,7 +147,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
             @Override
             public void run() {
                 mHandler.removeCallbacks(this);
-                if (mEventsController == null) return;
+                if (mDestroyed || mEventsController == null) return;
                 mEventsController.updatePsonality();
                 mHandler.postDelayed(this, PSA_UPDATE_DELAY_MS);
                 notifyListeners();
@@ -130,13 +161,13 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     public QuickspaceController(Context context) {
         // Binder and singleton callbacks can outlive the activity.
         mContext = context.getApplicationContext();
-        mConditionMap = initializeConditionMap();
         mEventsController = new QuickEventsController(mContext);
         mMediaSessionHelper = MediaSessionManagerHelper.Companion.getInstance(mContext);
         mLaunchMediaApp = view -> mMediaSessionHelper.launchMediaApp();
     }
 
     private void decideWeatherProvider() {
+        if (mDestroyed) return;
         if (!LauncherPrefs.SHOW_QUICKSPACE_WEATHER.get(mContext)) {
             if (mProvider != null) {
                 unbindSeraphix();
@@ -164,6 +195,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     private void switchProvider(WeatherProvider target, boolean seraphixBound) {
+        if (mDestroyed) return;
         boolean changed = false;
 
         if (mProvider != target) {
@@ -195,7 +227,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     private void addOmniJawsIfEnabled() {
-        if (!LauncherPrefs.SHOW_QUICKSPACE_WEATHER.get(mContext)) return;
+        if (mDestroyed || !LauncherPrefs.SHOW_QUICKSPACE_WEATHER.get(mContext)) return;
         if (mWeatherClient == null) mWeatherClient = OmniJawsClient.get();
         if (!mOmniRegistered) {
             mWeatherClient.addObserver(mContext, this);
@@ -208,14 +240,18 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     private boolean tryBindSeraphix(boolean silent) {
+        if (mDestroyed) return false;
         try {
             if (mSeraphix == null) {
                 mSeraphix = new SeraphixDataProvider(mContext, SERAPHIX_HOST_ID,
                     LauncherPrefs.SERAPHIX_HOLDER_ID.get(mContext));
                 mSeraphix.setOnDataUpdated(mSeraphixListener);
             }
-            if (mSeraphix.bind(id ->
-                    LauncherPrefs.get(mContext).put(LauncherPrefs.SERAPHIX_HOLDER_ID, id))) {
+            if (mSeraphix.bind(id -> {
+                    if (!mDestroyed) {
+                        LauncherPrefs.get(mContext).put(LauncherPrefs.SERAPHIX_HOLDER_ID, id);
+                    }
+                })) {
                 return true;
             }
             if (!silent) Log.w(TAG, "Seraphix unavailable, falling back");
@@ -227,6 +263,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     private void startSmartspace() {
+        if (mDestroyed) return;
         if (mSmartspace == null) {
             mSmartspace = new SmartspaceWeatherSource(mContext, this::notifyListeners);
         }
@@ -278,6 +315,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     private final DataProviderListener mSeraphixListener = card -> {
+        if (mDestroyed) return;
         try {
             updateWeatherData(card.getText(), card.getImage(), card.getCondition());
         } catch (Exception e) {
@@ -286,6 +324,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     };
 
     private void updateWeatherData(String text, Bitmap image, String condition) {
+        if (mDestroyed) return;
         if (TextUtils.isEmpty(text)) {
             text = null;
             image = null;
@@ -307,26 +346,45 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     public void addListener(OnDataListener listener) {
-        if (listener == null) return;
+        if (listener == null || mDestroyed) return;
+        pruneListeners();
         boolean wasEmpty = mListeners.isEmpty();
-        if (!mListeners.contains(listener)) {
-            mListeners.add(listener);
+        boolean alreadyRegistered = false;
+        for (WeakReference<OnDataListener> ref : mListeners) {
+            if (ref.get() == listener) {
+                alreadyRegistered = true;
+                break;
+            }
+        }
+        if (!alreadyRegistered) {
+            mListeners.add(new WeakReference<>(listener));
         }
         if (wasEmpty) {
             decideWeatherProvider();
             registerMediaController();
-            mEventsController.initQuickEvents();
+            if (mEventsController != null) {
+                mEventsController.initQuickEvents();
+            }
             updatePSAevent();
         }
-        listener.onDataUpdated();
+        if (!mDestroyed) {
+            listener.onDataUpdated();
+        }
     }
 
     private void removeOmniIfRegistered() {
         if (mOmniRegistered && mWeatherClient != null) {
-            mWeatherClient.removeObserver(mContext, this);
+            try {
+                mWeatherClient.removeObserver(mContext, this);
+            } catch (Exception e) {
+                Log.w(TAG, "Error removing OmniJaws observer", e);
+            }
             mOmniRegistered = false;
         }
         mBgHandler.removeCallbacks(mWeatherRunnable);
+        mHandler.removeCallbacks(mApplyWeatherRunnable);
+        mPendingWeatherInfo = null;
+        mPendingConditionImage = null;
         mWeatherClient = null;
         mWeatherInfo = null;
         mConditionImage = null;
@@ -334,8 +392,11 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
 
     public void removeListener(OnDataListener listener) {
         if (listener == null) return;
-        mListeners.remove(listener);
-        if (mListeners.isEmpty()) {
+        mListeners.removeIf(ref -> {
+            OnDataListener current = ref.get();
+            return current == null || current == listener;
+        });
+        if (mListeners.isEmpty() && !mDestroyed) {
             if (mProvider == WeatherProvider.OMNIJAWS) {
                 removeOmniIfRegistered();
             } else {
@@ -346,16 +407,20 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
         }
     }
 
+    private void pruneListeners() {
+        mListeners.removeIf(ref -> ref.get() == null);
+    }
+
     public boolean isQuickEvent() {
-        return mEventsController.isQuickEvent();
+        return !mDestroyed && mEventsController != null && mEventsController.isQuickEvent();
     }
 
     public QuickEventsController getEventController() {
-        return mEventsController;
+        return mDestroyed ? null : mEventsController;
     }
 
     public boolean isWeatherAvailable() {
-        if (!LauncherPrefs.SHOW_QUICKSPACE_WEATHER.get(mContext)) return false;
+        if (mDestroyed || !LauncherPrefs.SHOW_QUICKSPACE_WEATHER.get(mContext)) return false;
         if (mProvider == WeatherProvider.SERAPHIX) {
             return hasSmartspaceWeather() || !TextUtils.isEmpty(mSeraphixText);
         } else {
@@ -377,7 +442,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
      * otherwise a replayed tap on the hosted Google widget.
      */
     public boolean launchSeraphixWeather(View view) {
-        if (mProvider != WeatherProvider.SERAPHIX) return false;
+        if (mDestroyed || mProvider != WeatherProvider.SERAPHIX) return false;
         try {
             if (hasSmartspaceWeather() && mSmartspace.launch(view)) return true;
             return mSeraphix != null && mSeraphix.launchWeather();
@@ -388,6 +453,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     public Drawable getWeatherIcon() {
+        if (mDestroyed) return null;
         if (mProvider == WeatherProvider.SERAPHIX) {
             final Bitmap bitmap = hasSmartspaceWeather()
                     ? mSmartspace.getIcon() : mSeraphixBitmap;
@@ -403,6 +469,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     public String getWeatherTemp() {
+        if (mDestroyed) return null;
         if (mProvider == WeatherProvider.SERAPHIX) {
             final boolean smartspace = hasSmartspaceWeather();
             final String temp = smartspace ? mSmartspace.getTemp() : mSeraphixText;
@@ -442,7 +509,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
         String lowerCaseInput = input.toLowerCase();
 
         if (!isEnglish) {
-            for (Map.Entry<String, Integer> entry : mConditionMap.entrySet()) {
+            for (Map.Entry<String, Integer> entry : CONDITION_MAP.entrySet()) {
                 if (lowerCaseInput.contains(entry.getKey())) {
                     return mContext.getResources().getString(entry.getValue());
                 }
@@ -451,7 +518,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
         return capitalizeWords(lowerCaseInput);
     }
 
-    private Map<String, Integer> initializeConditionMap() {
+    private static Map<String, Integer> initializeConditionMap() {
         Map<String, Integer> map = new HashMap<>();
         map.put("clouds", R.string.quick_event_weather_clouds);
         map.put("rain", R.string.quick_event_weather_rain);
@@ -460,7 +527,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
         map.put("snow", R.string.quick_event_weather_snow);
         map.put("wind", R.string.quick_event_weather_wind);
         map.put("mist", R.string.quick_event_weather_mist);
-        return map;
+        return Collections.unmodifiableMap(map);
     }
 
     private String capitalizeFirst(String input) {
@@ -486,10 +553,14 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     private void removePendingCallbacks() {
         mHandler.removeCallbacks(mPsaRunnable);
         mHandler.removeCallbacks(mOnDataUpdatedRunnable);
+        mHandler.removeCallbacks(mApplyWeatherRunnable);
         mBgHandler.removeCallbacks(mWeatherRunnable);
+        mPendingWeatherInfo = null;
+        mPendingConditionImage = null;
     }
 
     public void onPause() {
+        if (mDestroyed) return;
         unregisterMediaController();
         removePendingCallbacks();
         if (mProvider == WeatherProvider.SERAPHIX && mSeraphix != null) {
@@ -498,6 +569,7 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     public void onResume() {
+        if (mDestroyed) return;
         registerMediaController();
         updateMediaController();
         decideWeatherProvider();
@@ -512,52 +584,64 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     public void onDestroy() {
+        if (mDestroyed) return;
+        mDestroyed = true;
         unregisterMediaController();
         removePendingCallbacks();
         mListeners.clear();
         removeOmniIfRegistered();
         unbindSeraphix(false);
+        if (mEventsController != null) {
+            mEventsController.destroy();
+            mEventsController = null;
+        }
         mProvider = null;
     }
 
     @Override
     public void weatherUpdated() {
+        if (mDestroyed) return;
         queryAndUpdateWeather();
     }
 
     @Override
     public void weatherError(int errorReason) {
+        if (mDestroyed) return;
         Log.d(TAG, "weatherError " + errorReason);
         if (errorReason == OmniJawsClient.EXTRA_ERROR_DISABLED) {
             mWeatherInfo = null;
+            mConditionImage = null;
             notifyListeners();
         }
     }
 
     @Override
     public void updateSettings() {
+        if (mDestroyed) return;
         Log.i(TAG, "updateSettings");
         queryAndUpdateWeather();
     }
 
     private void updatePSAevent() {
+        if (mDestroyed) return;
         mHandler.removeCallbacks(mPsaRunnable);
         mHandler.post(mPsaRunnable);
     }
 
     private void queryAndUpdateWeather() {
-        if (mWeatherClient == null) return;
+        if (mDestroyed || mWeatherClient == null) return;
         mBgHandler.removeCallbacks(mWeatherRunnable);
         mBgHandler.post(mWeatherRunnable);
     }
 
     public void notifyListeners() {
+        if (mDestroyed) return;
         mHandler.removeCallbacks(mOnDataUpdatedRunnable);
         mHandler.post(mOnDataUpdatedRunnable);
     }
 
     private void registerMediaController() {
-        if (mMediaRegistered) return;
+        if (mDestroyed || mMediaRegistered) return;
         mMediaSessionHelper.addMediaMetadataListener(this);
         mMediaRegistered = true;
     }
@@ -569,7 +653,8 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
     }
 
     private boolean updateMediaController() {
-        if (!LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING.get(mContext)) {
+        if (mDestroyed || mEventsController == null
+                || !LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING.get(mContext)) {
             return false;
         }
         MediaMetadata mediaMetadata = mMediaSessionHelper.getCurrentMediaMetadata();
@@ -589,11 +674,13 @@ public class QuickspaceController implements OmniJawsClient.OmniJawsObserver,
 
     @Override
     public void onMediaMetadataChanged() {
+        if (mDestroyed) return;
         if (updateMediaController()) notifyListeners();
     }
 
     @Override
     public void onPlaybackStateChanged() {
+        if (mDestroyed) return;
         if (updateMediaController()) notifyListeners();
     }
 }
