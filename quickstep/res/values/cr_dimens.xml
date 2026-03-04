@@ -38,4 +38,8 @@
     <dimen name="quickspace_subtitle_size">16sp</dimen>
     <dimen name="quickspace_alternate_title_size">18sp</dimen>
     <dimen name="quickspace_alternate_subtitle_size">16sp</dimen>
+
+    <!-- Overview style legacy values -->
+    <dimen name="overview_actions_height_legacy">48dp</dimen>
+    <dimen name="overview_actions_top_margin_legacy">24dp</dimen>
 </resources>
