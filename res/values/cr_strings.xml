@@ -543,4 +543,8 @@
 
     <!-- Long press option of an app drawer folder -->
     <string name="all_apps_remove_folder">Remove folder</string>
+
+    <!-- New overview style -->
+    <string name="recents_overview_style_title">New overview style</string>
+    <string name="recents_overview_style_summary">Use redesigned action buttons in recents</string>
 </resources>

@@ -153,6 +153,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
+    private boolean mIsNewStyle;
     private View mSplitButton;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
@@ -204,6 +205,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     public OverviewActionsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr, 0);
         mPrefs = LauncherPrefs.getPrefs(context);
+        mIsNewStyle = LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(context);
         mScreenshot = LauncherPrefs.RECENTS_SCREENSHOT.get(context);
         mClearAll = LauncherPrefs.RECENTS_CLEAR_ALL.get(context);
         mLens = LauncherPrefs.RECENTS_LENS.get(context);
@@ -325,7 +327,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // an ImageButton in go launcher (does not share a common class with Button). Take care when
         // casting this.
         View screenshotButton = findViewById(R.id.action_screenshot);
-        View screenshotButtonSpace = findViewById(R.id.action_screenshot_space);
+        View screenshotButtonSpace = mIsNewStyle ? findViewById(R.id.action_screenshot_space) : null;
         if (screenshotButton != null) {
             screenshotButton.setOnClickListener(this);
             screenshotButton.setVisibility(mScreenshot ? VISIBLE : GONE);
@@ -340,7 +342,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
 
         View clearallButton = findViewById(R.id.action_clear_all);
-        View clearallButtonSpace = findViewById(R.id.clear_all_container);
+        View clearallButtonSpace = mIsNewStyle ? findViewById(R.id.clear_all_container) : null;
         if (clearallButton != null) {
             clearallButton.setOnClickListener(this);
             clearallButton.setVisibility(mClearAll ? VISIBLE : GONE);
@@ -350,7 +352,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
 
         View lensButton = findViewById(R.id.action_lens);
-        View lensButtonSpace = findViewById(R.id.action_lens_space);
+        View lensButtonSpace = mIsNewStyle ? findViewById(R.id.action_lens_space) : null;
         if (lensButton != null) {
             lensButton.setOnClickListener(this);
             lensButton.setVisibility(mLens && Utilities.isGSAEnabled(getContext()) ? VISIBLE : GONE);
@@ -503,8 +505,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      * @param flag   The flag to update.
      * @param enable Whether to enable the hidden flag: True will cause view to be hidden.
      */
-    void updateSplitButtonHiddenFlags(@SplitButtonHiddenFlags int flag,
-            boolean enable) {
+    void updateSplitButtonHiddenFlags(@SplitButtonHiddenFlags int flag, boolean enable) {
         if (mSplitButton == null) return;
         if (enable) {
             mSplitButtonHiddenFlags |= flag;
@@ -513,10 +514,12 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         int desiredVisibility = mSplitButtonHiddenFlags == 0 ? VISIBLE : GONE;
         if (mSplitButton.getVisibility() != desiredVisibility) {
-            View splitButtonSpace = findViewById(R.id.action_split_space);
             mSplitButton.setVisibility(desiredVisibility);
-            if (splitButtonSpace != null) {
-                splitButtonSpace.setVisibility(desiredVisibility);
+            if (mIsNewStyle) {
+                View splitButtonSpace = findViewById(R.id.action_split_space);
+                if (splitButtonSpace != null) {
+                    splitButtonSpace.setVisibility(desiredVisibility);
+                }
             }
             mActionButtons.requestLayout();
         }
