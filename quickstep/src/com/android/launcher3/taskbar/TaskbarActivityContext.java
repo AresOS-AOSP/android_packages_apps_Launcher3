@@ -249,6 +249,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
             LineageSettings.System.FORCE_SHOW_NAVBAR);
     private static final Uri URI_NAVBAR_LENGTH_MODE = System.getUriFor(System.GESTURE_NAVBAR_LENGTH_MODE);
     private static final Uri URI_NAVBAR_HEIGHT_MODE = System.getUriFor(System.GESTURE_NAVBAR_HEIGHT_MODE);
+    private static final Uri URI_NAVBAR_AUTO_HIDE = System.getUriFor(System.GESTURE_NAVBAR_AUTO_HIDE);
 
     private static final String TAG = "TaskbarActivityContext";
 
@@ -313,6 +314,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private final int mIsNavbarEnabled;
     private final int mNavbarLengthMode;
     private final int mNavbarHeightMode;
+    private final int mNavbarAutoHide;
 
     private boolean mIsDestroyed = false;
 
@@ -386,6 +388,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                                 Utils.hasNavbarByDefault(mWindowContext) ? 1 : 0);
         mNavbarLengthMode = settingsCache.getIntValue(URI_NAVBAR_LENGTH_MODE, 1);
         mNavbarHeightMode = settingsCache.getIntValue(URI_NAVBAR_HEIGHT_MODE, 3);
+        mNavbarAutoHide = settingsCache.getIntValue(URI_NAVBAR_AUTO_HIDE, 0);
         mImeDrawsImeNavBarEnabled = settingsCache.getValue(NAVBAR_IME_SPACE_URI);
         mBubbleFeatureConfig =
                 new BubbleFeatureConfigImpl(mWindowContext, getDesktopState(mWindowContext));
@@ -1295,6 +1298,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     public void touchAutoDim(boolean reset) {
         mControllers.navbarButtonsViewController.touchAutoDim(reset);
+        mControllers.stashedHandleViewController.touchAutoHide(reset);
     }
 
     public void transitionTo(@BarTransitions.TransitionMode int barMode,
@@ -2575,6 +2579,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     public int getNavbarHeightMode() {
         return mNavbarHeightMode;
+    }
+
+    public int getNavbarAutoHide() {
+        return mNavbarAutoHide;
     }
 
     /**

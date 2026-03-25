@@ -178,6 +178,9 @@ public class TaskbarManagerImpl {
     public static final Uri GESTURE_NAVBAR_HEIGHT_MODE_URI = Settings.System.getUriFor(
             Settings.System.GESTURE_NAVBAR_HEIGHT_MODE);
 
+    public static final Uri GESTURE_NAVBAR_AUTO_HIDE_URI = Settings.System.getUriFor(
+            Settings.System.GESTURE_NAVBAR_AUTO_HIDE);
+
     public static final Uri NAVBAR_IME_SPACE_URI = Settings.Secure.getUriFor(
             Settings.Secure.NAVBAR_IME_SPACE);
 
@@ -422,6 +425,12 @@ public class TaskbarManagerImpl {
                         getTaskbarUiThread(),
                         v -> onTaskbarIntChanged(v, TaskbarActivityContext::getNavbarHeightMode));
         cleanupTasks.addCloseable(getTaskbarUiThread(), navbarHeightSafeCloseable);
+
+        var navbarAutoHideSafeCloseable =
+                settingsCache.getIntListenableRef(GESTURE_NAVBAR_AUTO_HIDE_URI, 0).forEach(
+                        getTaskbarUiThread(),
+                        v -> onTaskbarIntChanged(v, TaskbarActivityContext::getNavbarAutoHide));
+        cleanupTasks.addCloseable(getTaskbarUiThread(), navbarAutoHideSafeCloseable);
 
         var navbarImeSpaceSafeCloseable =
                 settingsCache.getListenableRef(NAVBAR_IME_SPACE_URI).forEach(
