@@ -614,6 +614,8 @@ constructor(
     private var settledProgressDismiss by
         MultiPropertyDelegate(settledProgressPropertyFactory, SettledProgress.Dismiss)
 
+    private var areTaskIconsVisible = true
+
     @Inject lateinit var viewModel: TaskViewModel
     @Inject
     @LightweightBackground(LightweightBackgroundPriority.UI)
@@ -809,6 +811,7 @@ constructor(
         taskContainers.forEach { it.destroy() }
 
         getTaskIcons().forEach { (icon, _) -> icon.reset() }
+        setTaskIconsVisible(true)
         recycleTaskDismissButton()
     }
 
@@ -1760,6 +1763,7 @@ constructor(
      * might require special handling.
      */
     open fun offerTouchToChildren(event: MotionEvent): Boolean {
+        if (!areTaskIconsVisible) return false
         getTaskIcons().forEach { (icon, iconTouchDelegate) ->
             if (event.action == MotionEvent.ACTION_DOWN) {
                 computeAndSetIconTouchDelegate(icon, tempCoordinates, iconTouchDelegate)
@@ -1800,13 +1804,30 @@ constructor(
      * versa). Icons fade in, and DWB banners slide in with a "shift up" animation.
      */
     private fun onSettledProgressUpdated(settledProgress: Float) {
-        getTaskIcons().forEach { (icon, _) -> icon.settledProgressAlpha = settledProgress }
+        applyTaskIconVisibility(settledProgress)
         taskContainers.forEach {
             if (enableRefactorDigitalWellbeingToast()) {
                 it.taskContentView.onParentAnimationProgress(settledProgress)
             } else {
                 it.digitalWellBeingToast?.bannerOffsetPercentage = 1f - settledProgress
             }
+        }
+    }
+
+    fun setTaskIconsVisible(visible: Boolean) {
+        if (areTaskIconsVisible == visible) return
+        areTaskIconsVisible = visible
+        applyTaskIconVisibility(settledProgress)
+    }
+
+    private fun applyTaskIconVisibility(settledProgress: Float) {
+        val alpha = if (areTaskIconsVisible) settledProgress else 0f
+        getTaskIcons().forEach { (icon, _) ->
+            icon.settledProgressAlpha = alpha
+            icon.isEnabled = areTaskIconsVisible
+            icon.importantForAccessibility =
+                if (areTaskIconsVisible) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
     }
 
