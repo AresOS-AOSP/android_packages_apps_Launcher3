@@ -3939,6 +3939,7 @@ public abstract class RecentsView<
         setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
                 : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         recalculateTaskViewScreenEdgeIntersections();
+        updateEnabledOverlays();
     }
 
     private void updatePivots() {
@@ -5534,7 +5535,9 @@ public abstract class RecentsView<
     private void updateEnabledOverlays() {
         Set<Integer> fullyVisibleTaskIds = new HashSet<>();
         for (TaskView taskView : getTaskViews()) {
-            if (isTaskViewFullyVisible(taskView)) {
+            boolean isFullyVisible = isTaskViewFullyVisible(taskView);
+            taskView.setTaskIconsVisible(isFullyVisible);
+            if (isFullyVisible) {
                 fullyVisibleTaskIds.addAll(taskView.getTaskIdSet());
             }
         }
@@ -5828,6 +5831,7 @@ public abstract class RecentsView<
         super.onScrollChanged(l, t, oldl, oldt);
         dispatchScrollChanged();
         doScrollScale();
+        updateEnabledOverlays();
     }
 
     private boolean isCustomRecentsStyleActive() {
