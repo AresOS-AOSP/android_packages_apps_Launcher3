@@ -566,4 +566,9 @@
     <!-- Notification badges -->
     <string name="notification_badge_count_title">Notification count</string>
     <string name="notification_badge_count_desc">Show unread counts on notification dots</string>
+
+    <!-- App chip long press -->
+    <string name="recents_app_chip_long_press_action_title">App chip long press</string>
+    <string name="recents_app_chip_long_press_action_lock">Lock / unlock</string>
+    <string name="recents_app_chip_long_press_action_none">None</string>
 </resources>
