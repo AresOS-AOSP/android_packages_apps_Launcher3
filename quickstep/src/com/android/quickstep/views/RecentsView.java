@@ -3606,6 +3606,9 @@ public abstract class RecentsView<
 
     /** Dismisses the entire [taskView]. */
     public void dismissTaskView(TaskView taskView, boolean removeTask) {
+        if (removeTask && isTaskViewProtectedFromManualDismiss(taskView)) {
+            return;
+        }
         RecentsDismissUtils.SpringSet dismissSpringSet =
                 mDismissUtils.createTaskDismissSpringAnimation(taskView, removeTask,
                         false /* isSplitSelection */);
@@ -3837,7 +3840,13 @@ public abstract class RecentsView<
      * returns true.
      */
     public boolean canRemoveTaskView(TaskView taskView) {
-        return mUtils.canRemoveTaskView(taskView);
+        return mUtils.canRemoveTaskView(taskView) && !isTaskViewProtectedFromManualDismiss(taskView);
+    }
+
+    public boolean isTaskViewProtectedFromManualDismiss(@Nullable TaskView taskView) {
+        if (taskView == null || !taskView.isLocked()) return false;
+        return LauncherPrefs.get(mContext)
+                .get(LauncherPrefs.RECENTS_LOCKED_TASKS_PREVENT_DISMISS);
     }
 
     @Override

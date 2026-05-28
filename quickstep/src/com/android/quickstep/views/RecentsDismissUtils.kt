@@ -389,6 +389,10 @@ constructor(
                 Log.d(TAG, "dismissTask: $taskId,  no associated TaskView")
                 return
             }
+            if (removeTask && isTaskViewProtectedFromManualDismiss(taskView)) {
+                Log.d(TAG, "dismissTask: $taskId, protected locked task ignored")
+                return
+            }
             Log.d(TAG, "dismissTask: $taskId")
 
             if (taskView is DesktopTaskView) {
