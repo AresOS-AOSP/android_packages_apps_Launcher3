@@ -28,8 +28,10 @@ import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
+import android.view.animation.PathInterpolator;
 import android.widget.Button;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -134,8 +136,6 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     private static final int INDEX_LOCK_PILL_ALPHA = 8;
     private static final int NUM_ALPHAS = 9;
 
-    private static final long LOCK_PILL_ANIM_DURATION = 150;
-
     public @interface SplitButtonHiddenFlags { }
     public static final int FLAG_SMALL_SCREEN_HIDE_SPLIT = 1 << 0;
 
@@ -191,9 +191,17 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     private View mLockPillContainer;
     @Nullable
     private TextView mLockPillText;
+    @Nullable
+    private ImageView mLockPillIcon;
     private boolean mLockPillShowing = false;
+    private boolean mLockPillAtThreshold = false;
+    private boolean mLockPillInitialLocked = false;
     @Nullable
     private ObjectAnimator mLockPillButtonsAnimator;
+
+    private static final long LOCK_PILL_FADE_DURATION = 180L;
+    private static final PathInterpolator LOCK_PILL_INTERP =
+            new PathInterpolator(0.2f, 0f, 0f, 1f);
 
     public OverviewActionsView(Context context) {
         this(context, null);
@@ -272,21 +280,53 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
         mLockPillContainer = findViewById(R.id.lock_pill_container);
         mLockPillText = findViewById(R.id.lock_pill_text);
-
+        mLockPillIcon = findViewById(R.id.lock_pill_icon);
         updateVisibilities();
     }
 
     public void showLockPill(boolean isCurrentlyLocked) {
         if (mLockPillContainer == null || mLockPillShowing) return;
         mLockPillShowing = true;
-        if (mLockPillText != null) {
-            mLockPillText.setText(isCurrentlyLocked ? R.string.unlock_app : R.string.lock_app);
+        mLockPillAtThreshold = false;
+        mLockPillInitialLocked = isCurrentlyLocked;
+        if (mLockPillIcon != null) {
+            mLockPillIcon.setImageResource(isCurrentlyLocked
+                    ? R.drawable.ic_disable_app_lock_button
+                    : R.drawable.ic_enable_app_lock_button);
         }
+        applyLockPillState();
         mLockPillContainer.animate().cancel();
         mLockPillContainer.setAlpha(0f);
+        mLockPillContainer.setScaleX(0.85f);
+        mLockPillContainer.setScaleY(0.85f);
         mLockPillContainer.setVisibility(VISIBLE);
-        mLockPillContainer.animate().alpha(1f).setDuration(LOCK_PILL_ANIM_DURATION).start();
+        mLockPillContainer.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f)
+                .setInterpolator(LOCK_PILL_INTERP)
+                .setDuration(LOCK_PILL_FADE_DURATION).start();
         animateLockPillButtonsAlpha(0f);
+    }
+
+    public void setLockPillAtThreshold(boolean atThreshold) {
+        if (mLockPillContainer == null || !mLockPillShowing) return;
+        if (mLockPillAtThreshold == atThreshold) return;
+        mLockPillAtThreshold = atThreshold;
+        applyLockPillState();
+    }
+
+    private void applyLockPillState() {
+        if (mLockPillText == null) return;
+        int textRes;
+        if (mLockPillAtThreshold) {
+            textRes = mLockPillInitialLocked
+                    ? R.string.unlock_app_release_to_confirm
+                    : R.string.lock_app_release_to_confirm;
+        } else {
+            textRes = mLockPillInitialLocked
+                    ? R.string.unlock_app_prompt
+                    : R.string.lock_app_prompt;
+        }
+        mLockPillText.setText(textRes);
     }
 
     public void hideLockPill() {
@@ -295,13 +335,17 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         View pill = mLockPillContainer;
         pill.animate().cancel();
         // withEndAction is not run when cancelled, so a quick re-show can't be hidden by it.
-        pill.animate().alpha(0f).setDuration(LOCK_PILL_ANIM_DURATION)
+        pill.animate()
+                .alpha(0f)
+                .setInterpolator(LOCK_PILL_INTERP)
+                .setDuration(LOCK_PILL_FADE_DURATION)
                 .withEndAction(() -> pill.setVisibility(GONE)).start();
         animateLockPillButtonsAlpha(1f);
     }
 
     private void resetLockPill() {
         mLockPillShowing = false;
+        mLockPillAtThreshold = false;
         if (mLockPillButtonsAnimator != null) {
             mLockPillButtonsAnimator.cancel();
             mLockPillButtonsAnimator = null;
@@ -319,7 +363,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         mLockPillButtonsAnimator = ObjectAnimator.ofFloat(
                 mAlphaProperties[INDEX_LOCK_PILL_ALPHA], AnimatedFloat.VALUE, target);
-        mLockPillButtonsAnimator.setDuration(LOCK_PILL_ANIM_DURATION);
+        mLockPillButtonsAnimator.setDuration(LOCK_PILL_FADE_DURATION);
         mLockPillButtonsAnimator.start();
     }
 
