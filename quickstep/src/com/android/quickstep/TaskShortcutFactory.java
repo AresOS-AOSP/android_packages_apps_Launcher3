@@ -38,7 +38,6 @@ import android.view.WindowInsets;
 import android.view.WindowManagerGlobal;
 import android.window.DesktopExperienceFlags;
 import android.window.SplashScreen;
-import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
@@ -562,7 +561,14 @@ public interface TaskShortcutFactory {
         private final TaskView mTaskView;
 
         public LockAppSystemShortcut(RecentsViewContainer target, TaskContainer taskContainer) {
-            super(R.drawable.recents_locked, R.string.action_lock,
+            this(target, taskContainer, taskContainer.getTaskView().isLocked());
+        }
+
+        private LockAppSystemShortcut(RecentsViewContainer target, TaskContainer taskContainer,
+                boolean isLocked) {
+            super(isLocked ? R.drawable.ic_disable_app_lock_button
+                            : R.drawable.ic_enable_app_lock_button,
+                    isLocked ? R.string.unlock_task_from_recents : R.string.lock_task_in_recents,
                     target, taskContainer.getItemInfo(), taskContainer.getTaskView());
             mTaskView = taskContainer.getTaskView();
         }
@@ -570,13 +576,7 @@ public interface TaskShortcutFactory {
         @Override
         public void onClick(View view) {
             dismissTaskMenuView();
-            Boolean isNowLocked = mTaskView.toggleLockState();
-            if (isNowLocked == null) {
-                return;
-            }
-            Context context = mTaskView.getContext();
-            Toast.makeText(context, isNowLocked ? R.string.lock_app : R.string.unlock_app,
-                    Toast.LENGTH_SHORT).show();
+            mTaskView.toggleLockState();
         }
     }
 }
