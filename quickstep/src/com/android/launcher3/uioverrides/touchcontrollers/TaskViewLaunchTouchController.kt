@@ -37,6 +37,7 @@ import com.google.android.msdl.data.model.MSDLToken
 import java.util.function.Consumer
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Touch controller which handles dragging task view cards for launch. */
@@ -62,11 +63,14 @@ constructor(
     private var taskBeingDragged: TaskView? = null
     private var settleAnimation: RecentsDismissUtils.SpringSet? = null
     private var maxLockDisplacement: Float = 0f
+    private var maxVisualDisplacement: Float = 0f
+    private var lastDragProgress: Float = 0f
     private var verticalFactor: Int = 0
     private var canInterceptTouch = false
     private var isDragging = false
     private var wasLockedBeforeDrag = false
     private var isBeyondLockThreshold = false
+    private var isLockPillShown = false
 
     private fun canInterceptTouch(ev: MotionEvent): Boolean =
         when {
@@ -170,24 +174,51 @@ constructor(
                     tempRect,
                 ) * LOCK_DISPLACEMENT_FRACTION
             ) * verticalFactor
+        val maxOnScreenTravel =
+            (recentsView.pagedOrientationHandler.getTaskLaunchLength(
+                secondaryLayerDimension,
+                tempRect,
+            ) * LOCK_VISUAL_TRAVEL_FRACTION).coerceAtLeast(0f)
+        maxVisualDisplacement = min(abs(maxLockDisplacement), maxOnScreenTravel)
 
         isDragging = true
+        lastDragProgress = 0f
         isBeyondLockThreshold = false
         wasLockedBeforeDrag = taskBeingDragged.isLocked
         taskBeingDragged.isBeingDraggedForDismissal = true
         taskBeingDragged.translationZ = 0.1f
 
-        container.actionsView?.showLockPill(wasLockedBeforeDrag)
+        showLockPill(wasLockedBeforeDrag)
     }
 
     override fun onDrag(displacement: Float): Boolean {
         val taskBeingDragged = taskBeingDragged ?: return false
         if (maxLockDisplacement == 0f) return true
-        val progress = boundToRange(displacement / maxLockDisplacement, 0f, 1f)
-        val translation = progress * maxLockDisplacement
-        taskBeingDragged.secondaryDismissTranslationProperty.setValue(taskBeingDragged, translation)
-        setLiveTileTranslation(taskBeingDragged, translation, onlyIfDrawingLiveTile = true)
-        updateLockThreshold(progress)
+        // Signed progress along the down direction. Negative when the finger has
+        // moved back above the touch start so the task can follow the finger up
+        // and the pill can cancel.
+        val downProgress = displacement * verticalFactor
+        val maxDisplacement = abs(maxLockDisplacement)
+        val dragProgress = boundToRange(downProgress, 0f, maxDisplacement) / maxDisplacement
+        lastDragProgress = dragProgress
+        val boundedDisplacement = dragProgress * maxVisualDisplacement * verticalFactor
+        taskBeingDragged.secondaryDismissTranslationProperty.setValue(
+            taskBeingDragged,
+            boundedDisplacement,
+        )
+        setLiveTileTranslation(taskBeingDragged, boundedDisplacement, onlyIfDrawingLiveTile = true)
+
+        val cancelDistance = LOCK_CANCEL_FRACTION * maxDisplacement
+        if (isLockPillShown && downProgress < cancelDistance) {
+            hideLockPill()
+            isBeyondLockThreshold = false
+        } else if (!isLockPillShown && downProgress >= cancelDistance) {
+            showLockPill(wasLockedBeforeDrag)
+        }
+        if (isLockPillShown) {
+            updateLockThreshold(dragProgress)
+            container.actionsView?.setLockPillAtThreshold(isBeyondLockThreshold)
+        }
         return true
     }
 
@@ -206,11 +237,7 @@ constructor(
     override fun onDragEnd(velocity: Float) {
         val taskBeingDragged = taskBeingDragged ?: return
 
-        val currentDisplacement =
-            taskBeingDragged.secondaryDismissTranslationProperty.get(taskBeingDragged)
-        val progress =
-            if (maxLockDisplacement == 0f) 0f
-            else boundToRange(currentDisplacement / maxLockDisplacement, 0f, 1f)
+        val progress = lastDragProgress
         val isFling = detector.isFling(velocity)
         val isFlingingTowardsLock =
             isFling && !recentsView.pagedOrientationHandler.isGoingUp(velocity, isRtl)
@@ -219,17 +246,18 @@ constructor(
             isFlingingTowardsLock ||
                 (progress >= LOCK_THRESHOLD_FRACTION && !isFlingingTowardsRestState)
 
-        if (shouldToggleLock) {
+        if (shouldToggleLock && isLockPillShown) {
             // Confirm a fling-triggered toggle that never crossed the threshold.
             if (!isBeyondLockThreshold) playThresholdHaptic()
             taskBeingDragged.toggleLockState()
         }
 
         isDragging = false
+        lastDragProgress = 0f
         taskBeingDragged.isBeingDraggedForDismissal = false
-        container.actionsView?.hideLockPill()
+        hideLockPill()
 
-        val dismissLength = abs(maxLockDisplacement).roundToInt()
+        val dismissLength = maxVisualDisplacement.roundToInt()
         settleAnimation =
             recentsView.runTaskDismissSettlingSpringAnimation(
                 taskBeingDragged,
@@ -238,7 +266,9 @@ constructor(
                     startVelocity = velocity,
                     dismissLength = dismissLength,
                     finalPosition = 0f,
-                    dismissThreshold = (LOCK_THRESHOLD_FRACTION * maxLockDisplacement).roundToInt(),
+                    dismissThreshold =
+                        (LOCK_THRESHOLD_FRACTION * maxVisualDisplacement * verticalFactor)
+                            .roundToInt(),
                 ),
                 /* shouldRemoveTaskView= */ false,
                 /* isSplitSelection= */ false,
@@ -279,15 +309,41 @@ constructor(
         recentsView.redrawLiveTile()
     }
 
+    private fun showLockPill(isCurrentlyLocked: Boolean) {
+        if (isLockPillShown) return
+        val actionsView = container.actionsView ?: return
+        isLockPillShown = true
+        actionsView.showLockPill(isCurrentlyLocked)
+        fadeMemInfo(0f)
+    }
+
+    private fun hideLockPill() {
+        if (!isLockPillShown) return
+        isLockPillShown = false
+        container.actionsView?.hideLockPill()
+        fadeMemInfo(1f)
+    }
+
+    private fun fadeMemInfo(alpha: Float) {
+        container.memInfoView?.animate()?.apply {
+            cancel()
+            alpha(alpha)
+            duration = LOCK_PILL_FADE_MS
+            start()
+        }
+    }
+
     private fun clearState() {
         detector.finishedScrolling()
         detector.setDetectableScrollConditions(0, false)
         if (isDragging) {
             taskBeingDragged?.let { resetDraggedTask(it) }
-            container.actionsView?.hideLockPill()
+            hideLockPill()
         }
         isDragging = false
+        lastDragProgress = 0f
         isBeyondLockThreshold = false
+        isLockPillShown = false
         taskBeingDragged = null
     }
 
@@ -297,7 +353,12 @@ constructor(
         // How far the card travels, as a fraction of its dismiss length.
         private const val LOCK_DISPLACEMENT_FRACTION = 0.4f
 
+        // Max fraction of remaining on-screen space the card may visually travel.
+        private const val LOCK_VISUAL_TRAVEL_FRACTION = 0.4f
+
         // Fraction of the travel past which releasing toggles the lock.
         private const val LOCK_THRESHOLD_FRACTION = 0.5f
+        private const val LOCK_CANCEL_FRACTION = 0.05f
+        private const val LOCK_PILL_FADE_MS = 180L
     }
 }
