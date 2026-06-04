@@ -181,7 +181,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
             endIcon = lensThemed;
         } else {
             startIcon = sIcon;
-            endIcon = lens;
+            endIcon = null;
         }
         // Tint monochrome icons to match custom drawer colors; never tint the colored G/Lens logos.
         if (AppDrawerStyle.isCustomColorEnabled(getContext())) {
