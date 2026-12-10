@@ -17,7 +17,8 @@
 <com.android.quickstep.views.OverviewActionsView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_gravity="center_horizontal|bottom">
+    android:layout_gravity="center_horizontal|bottom"
+    android:theme="?attr/overviewActionsContainerStyle">
 
     <LinearLayout
         android:id="@+id/action_buttons"
@@ -41,16 +42,12 @@
 
             <Button
                 android:id="@+id/action_clear_all"
-                style="@style/OverviewActionButton"
+                style="?attr/overviewActionButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:minWidth="150dp"
                 android:drawableStart="@drawable/ic_clear_all"
-                android:drawableTint="?android:attr/colorAccent"
                 android:text="@string/recents_clear_all_title"
-                android:tint="?android:attr/colorAccent"
-                android:textColor="?android:attr/colorAccent"
-                android:background="@drawable/bg_overview_actions_button"
                 android:visibility="gone" />
 
             <Space
@@ -76,12 +73,10 @@
 
             <ImageButton
                 android:id="@+id/action_screenshot"
-                style="@style/OverviewActionButton"
+                style="?attr/overviewActionButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/ic_screenshot"
-                android:tint="?android:attr/colorAccent"
-                android:background="@drawable/bg_overview_actions_button"
                 android:theme="@style/ThemeControlHighlightWorkspaceColor"
                 android:visibility="gone" />
 
@@ -93,7 +88,7 @@
 
             <ImageButton
                 android:id="@+id/action_split"
-                style="@style/OverviewActionButton"
+                style="?attr/overviewActionButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:theme="@style/ThemeControlHighlightWorkspaceColor"
@@ -107,12 +102,10 @@
 
             <ImageButton
                 android:id="@+id/action_lens"
-                style="@style/OverviewActionButton"
+                style="?attr/overviewActionButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:src="@drawable/ic_lens"
-                android:tint="?android:attr/colorAccent"
-                android:background="@drawable/bg_overview_actions_button"
                 android:theme="@style/ThemeControlHighlightWorkspaceColor"
                 android:visibility="gone" />
 
@@ -129,11 +122,9 @@
     a new LinearLayout may be needed to contain them, but beware of increased memory usage. -->
     <ImageButton
         android:id="@+id/action_save_app_pair"
-        style="@style/OverviewActionButton"
+        style="?attr/overviewActionButtonStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:tint="?android:attr/colorAccent"
-        android:background="@drawable/bg_overview_actions_button"
         android:theme="@style/ThemeControlHighlightWorkspaceColor"
         android:layout_gravity="bottom|center_horizontal"
         android:visibility="gone" />
