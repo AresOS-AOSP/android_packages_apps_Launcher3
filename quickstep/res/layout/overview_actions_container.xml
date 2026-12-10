@@ -42,8 +42,11 @@
             <Button
                 android:id="@+id/action_clear_all"
                 style="@style/OverviewActionButton"
-                android:layout_width="150dp"
+                android:layout_width="wrap_content"
                 android:layout_height="48dp"
+                android:minWidth="150dp"
+                android:drawableStart="@drawable/ic_clear_all"
+                android:drawableTint="?android:attr/colorAccent"
                 android:text="@string/recents_clear_all_title"
                 android:tint="?android:attr/colorAccent"
                 android:textColor="?android:attr/colorAccent"
