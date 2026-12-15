@@ -29,7 +29,11 @@ import com.android.launcher3.BaseActivity;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.R;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.settings.preference.IconPackPrefSetter;
+import com.android.launcher3.settings.preference.ReloadingListPreference;
+import com.android.launcher3.util.AppReloader;
 import com.android.launcher3.util.BlurBackgroundHelper;
+import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.util.PackageManagerHelper;
 import com.android.launcher3.views.AbstractSlideInView;
 import com.android.launcher3.views.ActivityContext;
@@ -193,7 +197,8 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implement
     }
 
     public static class PrefsFragment extends PreferenceFragment
-            implements Preference.OnPreferenceClickListener {
+            implements Preference.OnPreferenceChangeListener, Preference.OnPreferenceClickListener {
+        private static final String KEY_ICON_PACK = "pref_app_info_icon_pack";
         private static final String KEY_SOURCE = "pref_app_info_source";
         private static final String KEY_LAST_UPDATE = "pref_app_info_last_update";
         private static final String KEY_VERSION = "pref_app_info_version";
@@ -204,6 +209,7 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implement
 
         private ItemInfo mItemInfo;
         private ComponentName mComponent;
+        private ComponentKey mKey;
         private Rect mSourceBounds;
 
         @Override
@@ -232,7 +238,15 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implement
                 return;
             }
             mItemInfo = itemInfo;
+            mKey = new ComponentKey(mComponent, itemInfo.user);
             mSourceBounds = sourceBounds;
+
+            ReloadingListPreference icons = (ReloadingListPreference) findPreference(KEY_ICON_PACK);
+            if (icons != null) {
+                icons.setValue(IconDatabase.getByComponent(mContext, mKey));
+                icons.setOnReloadListener(ctx -> new IconPackPrefSetter(ctx, mComponent));
+                icons.setOnPreferenceChangeListener(this);
+            }
 
             THREAD_POOL_EXECUTOR.execute(() -> {
                 MetadataExtractor extractor = new MetadataExtractor(mContext, mComponent);
@@ -276,6 +290,17 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implement
                 mContext.startActivity(intent, opts);
             } catch (Exception ignored) {
             }
+            return true;
+        }
+
+        @Override
+        public boolean onPreferenceChange(Preference preference, Object newValue) {
+            if (newValue.equals(IconDatabase.getGlobal(mContext))) {
+                IconDatabase.resetForComponent(mContext, mKey);
+            } else {
+                IconDatabase.setForComponent(mContext, mKey, (String) newValue);
+            }
+            AppReloader.get(mContext).reload(mKey);
             return true;
         }
 
