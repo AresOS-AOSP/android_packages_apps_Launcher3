@@ -25,9 +25,11 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragment;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BaseActivity;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.R;
+import com.android.launcher3.icons.pack.IconPackManager;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.settings.preference.IconPackPrefSetter;
 import com.android.launcher3.settings.preference.ReloadingListPreference;
@@ -199,6 +201,7 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implement
     public static class PrefsFragment extends PreferenceFragment
             implements Preference.OnPreferenceChangeListener, Preference.OnPreferenceClickListener {
         private static final String KEY_ICON_PACK = "pref_app_info_icon_pack";
+        private static final String KEY_CUSTOM_ICON = "pref_app_info_custom_icon";
         private static final String KEY_SOURCE = "pref_app_info_source";
         private static final String KEY_LAST_UPDATE = "pref_app_info_last_update";
         private static final String KEY_VERSION = "pref_app_info_version";
@@ -246,6 +249,28 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implement
                 icons.setValue(IconDatabase.getByComponent(mContext, mKey));
                 icons.setOnReloadListener(ctx -> new IconPackPrefSetter(ctx, mComponent));
                 icons.setOnPreferenceChangeListener(this);
+            }
+
+            Preference customIcon = findPreference(KEY_CUSTOM_ICON);
+            if (customIcon != null) {
+                boolean hasIconPacks = !IconPackManager.get(mContext).getProviderNames().isEmpty();
+                customIcon.setVisible(hasIconPacks);
+                customIcon.setOnPreferenceClickListener(pref -> {
+                    AbstractFloatingView.closeOpenViews(mActivityContext, false,
+                            AbstractFloatingView.TYPE_ICON_PICKER_BOTTOM_SHEET);
+                    IconPickerBottomSheet picker = (IconPickerBottomSheet) mActivityContext
+                            .getLayoutInflater().inflate(
+                                    R.layout.icon_picker_bottom_sheet,
+                                    mActivityContext.getDragLayer(),
+                                    false);
+                    picker.show(mKey, () -> {
+                        AppReloader.get(mContext).reload(mKey);
+                        if (icons != null) {
+                            icons.setValue(IconDatabase.getByComponent(mContext, mKey));
+                        }
+                    });
+                    return true;
+                });
             }
 
             THREAD_POOL_EXECUTOR.execute(() -> {
