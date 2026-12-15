@@ -28,6 +28,7 @@ import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.util.Log;
+import android.view.InflateException;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
@@ -42,6 +43,7 @@ import com.android.launcher3.AbstractFloatingViewHelper;
 import com.android.launcher3.BaseActivity;
 import com.android.launcher3.DropTargetHandler;
 import com.android.launcher3.Flags;
+import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherModel;
 import com.android.launcher3.LauncherPrefs;
@@ -52,6 +54,7 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.customization.IconPickerBottomSheet;
+import com.android.launcher3.customization.InfoBottomSheet;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.homescreenfiles.HomeScreenFilesRenameDialogViewModel;
 import com.android.launcher3.icons.pack.IconPackManager;
@@ -212,7 +215,13 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
         }
     }
 
-    public static final Factory<ActivityContext> APP_INFO = AppInfo::new;
+    public static final Factory<ActivityContext> APP_INFO =
+            (context, itemInfo, originalView) -> {
+                if (itemInfo.itemType == LauncherSettings.Favorites.ITEM_TYPE_FOLDER) {
+                    return null;
+                }
+                return new AppInfo<>(context, itemInfo, originalView);
+            };
 
     public static class AppInfo<T extends ActivityContext> extends SystemShortcut<T> {
 
@@ -264,11 +273,37 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
         @Override
         public void onClick(View view) {
             Rect sourceBounds = Utilities.getViewBounds(view);
-            ActivityOptionsWrapper options = mTarget.getActivityLaunchOptions(view, mItemInfo);
-            // Dismiss the taskMenu when the app launch animation is complete
-            options.onEndCallback.add(this::dismissTaskMenuView);
-            PackageManagerHelper.startDetailsActivityForInfo(view.getContext(), mItemInfo,
-                    sourceBounds, options.toBundle());
+            boolean openDirect = (mItemInfo.itemType == ITEM_TYPE_TASK)
+                    || !(mTarget instanceof Launcher launcher)
+                    || launcher.getStateManager().getState().isRecentsViewVisible
+                    || mItemInfo.getTargetComponent() == null
+                    || (mItemInfo instanceof ItemInfoWithIcon appInfo
+                    && (appInfo.runtimeStatusFlags
+                            & ItemInfoWithIcon.FLAG_INSTALL_SESSION_ACTIVE) != 0);
+            if (openDirect) {
+                ActivityOptionsWrapper options = mTarget.getActivityLaunchOptions(view, mItemInfo);
+                // Dismiss the taskMenu when the app launch animation is complete
+                options.onEndCallback.add(this::dismissTaskMenuView);
+                PackageManagerHelper.startDetailsActivityForInfo(view.getContext(), mItemInfo,
+                        sourceBounds, options.toBundle());
+            } else {
+                dismissTaskMenuView();
+                AbstractFloatingView.closeOpenViews(mTarget, false,
+                        AbstractFloatingView.TYPE_INFO_BOTTOM_SHEET);
+                try {
+                    InfoBottomSheet cbs = (InfoBottomSheet) mTarget.getLayoutInflater().inflate(
+                            R.layout.app_info_bottom_sheet,
+                            mTarget.getDragLayer(),
+                            false);
+                    cbs.configureBottomSheet(sourceBounds);
+                    cbs.populateAndShow(mItemInfo);
+                } catch (InflateException e) {
+                    ActivityOptionsWrapper options =
+                            mTarget.getActivityLaunchOptions(view, mItemInfo);
+                    PackageManagerHelper.startDetailsActivityForInfo(view.getContext(), mItemInfo,
+                            sourceBounds, options.toBundle());
+                }
+            }
             mTarget.getStatsLogManager().logger().withItemInfo(mItemInfo)
                     .log(LAUNCHER_SYSTEM_SHORTCUT_APP_INFO_TAP);
         }
