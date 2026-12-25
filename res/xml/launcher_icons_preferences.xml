@@ -19,34 +19,56 @@
     xmlns:launcher="http://schemas.android.com/apk/res-auto"
     xmlns:settings="http://schemas.android.com/apk/res/com.android.launcher3">
 
-    <Preference
-        android:key="pref_icon_pack"
-        android:title="@string/icon_pack_title" />
+    <PreferenceCategory
+        android:key="icons_category_style"
+        android:title="@string/settings_category_style">
 
-    <Preference
-        android:key="pref_icon_shape"
-        android:title="@string/icon_shape_title" />
+        <Preference
+            android:key="pref_icon_pack"
+            android:title="@string/icon_pack_title"
+            android:widgetLayout="@layout/preference_widget_chevron" />
 
-    <Preference
-        android:key="pref_folder_shape"
-        android:title="@string/folder_shape_title" />
+        <Preference
+            android:key="pref_icon_shape"
+            android:title="@string/icon_shape_title"
+            android:widgetLayout="@layout/preference_widget_chevron" />
 
-    <com.android.launcher3.settings.NotificationDotsPreference
-        android:key="pref_icon_badging"
-        android:title="@string/notification_dots_title"
-        android:persistent="false"
-        android:widgetLayout="@layout/notification_pref_warning" />
+        <Preference
+            android:key="pref_folder_shape"
+            android:title="@string/folder_shape_title"
+            android:widgetLayout="@layout/preference_widget_chevron" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_notification_badge_count"
-        android:title="@string/notification_badge_count_title"
-        android:summary="@string/notification_badge_count_desc"
-        android:persistent="true"
-        android:defaultValue="false" />
+    </PreferenceCategory>
 
-    <Preference
-        android:key="pref_icon_and_font_size"
-        android:title="@string/icon_font_size_title"
-        android:persistent="false" />
+    <PreferenceCategory
+        android:key="icons_category_size"
+        android:title="@string/settings_category_size">
+
+        <Preference
+            android:key="pref_icon_and_font_size"
+            android:title="@string/icon_font_size_title"
+            android:persistent="false"
+            android:widgetLayout="@layout/preference_widget_chevron" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="icons_category_notifications"
+        android:title="@string/settings_category_notifications">
+
+        <com.android.launcher3.settings.NotificationDotsPreference
+            android:key="pref_icon_badging"
+            android:title="@string/notification_dots_title"
+            android:persistent="false"
+            android:widgetLayout="@layout/notification_pref_warning" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_notification_badge_count"
+            android:title="@string/notification_badge_count_title"
+            android:summary="@string/notification_badge_count_desc"
+            android:persistent="true"
+            android:defaultValue="false" />
+
+    </PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

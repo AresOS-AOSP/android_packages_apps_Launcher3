@@ -19,138 +19,163 @@
     xmlns:launcher="http://schemas.android.com/apk/res-auto"
     xmlns:settings="http://schemas.android.com/apk/res/com.android.launcher3">
 
-    <ListPreference
-        android:key="pref_app_drawer_style"
-        android:title="@string/drawer_style_title"
-        android:summary="%s"
-        android:entries="@array/app_drawer_style_entries"
-        android:entryValues="@array/app_drawer_style_values"
-        android:defaultValue="normal"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+    <PreferenceCategory
+        android:key="drawer_category_layout"
+        android:title="@string/settings_category_layout_appearance">
 
-    <ListPreference
-        android:key="pref_app_drawer_sorting_mode"
-        android:title="@string/app_drawer_sort_mode_title"
-        android:summary="%s"
-        android:entries="@array/app_drawer_sort_mode_entries"
-        android:entryValues="@array/app_drawer_sort_mode_values"
-        android:defaultValue="alphabetical"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="pref_app_drawer_style"
+            android:title="@string/drawer_style_title"
+            android:summary="%s"
+            android:entries="@array/app_drawer_style_entries"
+            android:entryValues="@array/app_drawer_style_values"
+            android:defaultValue="normal"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <com.android.launcher3.settings.preferences.CustomSeekBarPreference
-        android:key="pref_app_drawer_opacity"
-        android:title="@string/background_opacity_title"
-        android:persistent="true"
-        android:max="100"
-        android:min="0"
-        settings:units="%"
-        android:defaultValue="90" />
+        <ListPreference
+            android:key="pref_app_drawer_sorting_mode"
+            android:title="@string/app_drawer_sort_mode_title"
+            android:summary="%s"
+            android:entries="@array/app_drawer_sort_mode_entries"
+            android:entryValues="@array/app_drawer_sort_mode_values"
+            android:defaultValue="alphabetical"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_app_drawer_custom_color_enabled"
-        android:title="@string/pref_app_drawer_custom_color_title"
-        android:summary="@string/pref_app_drawer_custom_color_summary"
-        android:defaultValue="false"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_app_drawer_opacity"
+            android:title="@string/background_opacity_title"
+            android:persistent="true"
+            android:max="100"
+            android:min="0"
+            settings:units="%"
+            android:defaultValue="90" />
 
-    <!-- Opaque colors only: translucency comes from the background opacity setting above. -->
-    <com.android.launcher3.settings.preferences.colorpicker.ColorPickerPreference
-        android:key="pref_app_drawer_custom_color_light"
-        android:title="@string/pref_app_drawer_custom_color_light_title"
-        android:defaultValue="#FFFFFFFF"
-        android:dependency="pref_app_drawer_custom_color_enabled"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="pref_app_drawer_custom_color_enabled"
+            android:title="@string/pref_app_drawer_custom_color_title"
+            android:summary="@string/pref_app_drawer_custom_color_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <com.android.launcher3.settings.preferences.colorpicker.ColorPickerPreference
-        android:key="pref_app_drawer_custom_color_dark"
-        android:title="@string/pref_app_drawer_custom_color_dark_title"
-        android:defaultValue="#FF000000"
-        android:dependency="pref_app_drawer_custom_color_enabled"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <!-- Opaque colors only: translucency comes from the background opacity setting above. -->
+        <com.android.launcher3.settings.preferences.colorpicker.ColorPickerPreference
+            android:key="pref_app_drawer_custom_color_light"
+            android:title="@string/pref_app_drawer_custom_color_light_title"
+            android:defaultValue="#FFFFFFFF"
+            android:dependency="pref_app_drawer_custom_color_enabled"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_allapps_icon_customization"
-        android:title="@string/pref_icon_customization_title"
-        android:summary="@string/pref_icon_customization_summary"
-        android:defaultValue="true"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <com.android.launcher3.settings.preferences.colorpicker.ColorPickerPreference
+            android:key="pref_app_drawer_custom_color_dark"
+            android:title="@string/pref_app_drawer_custom_color_dark_title"
+            android:defaultValue="#FF000000"
+            android:dependency="pref_app_drawer_custom_color_enabled"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_drawer_open_keyboard"
-        android:title="@string/drawer_open_keyboard_title"
-        android:summary="@string/drawer_open_keyboard_summary"
-        android:defaultValue="false"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_row_height"
+            android:title="@string/row_height_title"
+            android:persistent="true"
+            android:max="150"
+            settings:min="75"
+            settings:units="%"
+            android:defaultValue="100" />
 
-    <ListPreference
-        android:key="pref_allapps_search_placement"
-        android:title="@string/drawer_search_title"
-        android:summary="%s"
-        android:entries="@array/allapps_search_placement_entries"
-        android:entryValues="@array/allapps_search_placement_values"
-        android:defaultValue="top"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+    </PreferenceCategory>
 
-    <SwitchPreferenceCompat
-        android:key="pref_pinned_apps_enabled"
-        android:title="@string/pref_pinned_apps_enabled_title"
-        android:summary="@string/pref_pinned_apps_enabled_summary"
-        android:defaultValue="false"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+    <PreferenceCategory
+        android:key="drawer_category_icons_labels"
+        android:title="@string/settings_category_icons_labels">
 
-    <Preference
-        android:key="pref_pinned_apps_list"
-        android:title="@string/pref_pinned_apps_list_title"
-        android:summary="@string/pref_pinned_apps_list_summary"
-        android:dependency="pref_pinned_apps_enabled"
-        launcher:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="pref_allapps_icon_customization"
+            android:title="@string/pref_icon_customization_title"
+            android:summary="@string/pref_icon_customization_summary"
+            android:defaultValue="true"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_drawer_scrollbar"
-        android:title="@string/drawer_scrollbar_title"
-        android:summary="@string/drawer_scrollbar_summary"
-        android:defaultValue="true"
-        launcher:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="pref_drawer_show_labels"
+            android:title="@string/drawer_show_labels"
+            android:defaultValue="true"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_drawer_show_labels"
-        android:title="@string/drawer_show_labels"
-        android:defaultValue="true"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="pref_enable_two_line_toggle"
+            android:title="@string/icon_two_lines_title"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_enable_two_line_toggle"
-        android:title="@string/icon_two_lines_title"
-        android:defaultValue="false"
-        android:persistent="true"
-        launcher:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="pref_all_apps_dark_text"
+            android:title="@string/all_apps_dark_text_title"
+            android:summary="@string/all_apps_dark_text_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            android:dependency="pref_drawer_show_labels"
+            launcher:iconSpaceReserved="false" />
 
-    <SwitchPreferenceCompat
-        android:key="pref_all_apps_dark_text"
-        android:title="@string/all_apps_dark_text_title"
-        android:summary="@string/all_apps_dark_text_summary"
-        android:defaultValue="false"
-        android:persistent="true"
-        android:dependency="pref_drawer_show_labels"
-        launcher:iconSpaceReserved="false" />
+    </PreferenceCategory>
 
-    <com.android.launcher3.settings.preferences.CustomSeekBarPreference
-        android:key="pref_row_height"
-        android:title="@string/row_height_title"
-        android:persistent="true"
-        android:max="150"
-        settings:min="75"
-        settings:units="%"
-        android:defaultValue="100" />
+    <PreferenceCategory
+        android:key="drawer_category_search"
+        android:title="@string/settings_category_search_navigation">
+
+        <ListPreference
+            android:key="pref_allapps_search_placement"
+            android:title="@string/drawer_search_title"
+            android:summary="%s"
+            android:entries="@array/allapps_search_placement_entries"
+            android:entryValues="@array/allapps_search_placement_values"
+            android:defaultValue="top"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_drawer_open_keyboard"
+            android:title="@string/drawer_open_keyboard_title"
+            android:summary="@string/drawer_open_keyboard_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_drawer_scrollbar"
+            android:title="@string/drawer_scrollbar_title"
+            android:summary="@string/drawer_scrollbar_summary"
+            android:defaultValue="true"
+            launcher:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="drawer_category_pinned"
+        android:title="@string/settings_category_pinned_apps">
+
+        <SwitchPreferenceCompat
+            android:key="pref_pinned_apps_enabled"
+            android:title="@string/pref_pinned_apps_enabled_title"
+            android:summary="@string/pref_pinned_apps_enabled_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_pinned_apps_list"
+            android:title="@string/pref_pinned_apps_list_title"
+            android:summary="@string/pref_pinned_apps_list_summary"
+            android:dependency="pref_pinned_apps_enabled"
+            android:widgetLayout="@layout/preference_widget_chevron"
+            launcher:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

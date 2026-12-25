@@ -68,6 +68,7 @@
             android:key="pref_page_transition"
             android:title="@string/page_transition_title"
             android:persistent="false"
+            android:widgetLayout="@layout/preference_widget_chevron"
             launcher:iconSpaceReserved="false" />
 
         <SwitchPreferenceCompat
@@ -114,6 +115,12 @@
             android:defaultValue="true"
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="home_category_wallpaper"
+        android:title="@string/settings_category_wallpaper">
 
         <SwitchPreferenceCompat
             android:key="pref_wallpaper_carousel"
@@ -311,6 +318,12 @@
             settings:units="%"
             android:dependency="pref_dock_search"
             android:defaultValue="100" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="home_category_dock"
+        android:title="@string/settings_category_dock">
 
         <SwitchPreferenceCompat
             android:key="pref_show_hotseat_bg"

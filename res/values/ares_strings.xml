@@ -4,4 +4,23 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Launcher Settings hub and category labels -->
+    <string name="settings_hub_home_summary">Layout, gestures, Quickspace &amp; dock</string>
+    <string name="settings_hub_icons_summary">Icon pack, shape, size &amp; badges</string>
+    <string name="settings_hub_drawer_summary">Style, sorting, search &amp; pinned apps</string>
+    <string name="settings_hub_recents_summary">Overview layout, blur &amp; quick actions</string>
+    <string name="settings_hub_misc_summary">Blur depth, suggestions &amp; restart</string>
+
+    <string name="settings_category_appearance">Appearance</string>
+    <string name="settings_category_navigation_system">Navigation &amp; system</string>
+    <string name="settings_category_style">Style</string>
+    <string name="settings_category_size">Size</string>
+    <string name="settings_category_notifications">Notifications</string>
+    <string name="settings_category_wallpaper">Wallpaper</string>
+    <string name="settings_category_dock">Dock</string>
+    <string name="settings_category_layout_appearance">Layout &amp; appearance</string>
+    <string name="settings_category_icons_labels">Icons &amp; labels</string>
+    <string name="settings_category_search_navigation">Search &amp; navigation</string>
+    <string name="settings_category_pinned_apps">Pinned apps</string>
+    <string name="settings_category_system">System</string>
 </resources>
