@@ -1,11 +1,10 @@
 package com.android.launcher3.settings;
 
-import android.content.Context;
-import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.CheckBox;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -21,7 +20,6 @@ import java.util.Set;
 public class PinnedAppsAdapter extends RecyclerView.Adapter<PinnedAppsAdapter.ViewHolder> {
     private final List<AppEntry> mApps;
     private final Set<String> mPinnedApps;
-    private final PackageManager mPackageManager;
     private final Runnable mChangeListener;
 
     public static class AppEntry {
@@ -30,10 +28,9 @@ public class PinnedAppsAdapter extends RecyclerView.Adapter<PinnedAppsAdapter.Vi
         public Drawable icon;
     }
 
-    public PinnedAppsAdapter(Context context, List<AppEntry> apps, Set<String> pinnedApps, Runnable changeListener) {
+    public PinnedAppsAdapter(List<AppEntry> apps, Set<String> pinnedApps, Runnable changeListener) {
         mApps = apps;
         mPinnedApps = pinnedApps;
-        mPackageManager = context.getPackageManager();
         mChangeListener = changeListener;
     }
 
@@ -49,7 +46,18 @@ public class PinnedAppsAdapter extends RecyclerView.Adapter<PinnedAppsAdapter.Vi
         AppEntry app = mApps.get(position);
         holder.title.setText(app.label);
         holder.icon.setImageDrawable(app.icon);
-        holder.checkBox.setChecked(mPinnedApps.contains(app.componentName));
+        boolean checked = mPinnedApps.contains(app.componentName);
+        holder.checkBox.setChecked(checked);
+
+        holder.itemView.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(CheckBox.class.getName());
+                info.setCheckable(true);
+                info.setChecked(holder.checkBox.isChecked());
+            }
+        });
 
         holder.itemView.setOnClickListener(v -> {
             boolean isChecked = !holder.checkBox.isChecked();

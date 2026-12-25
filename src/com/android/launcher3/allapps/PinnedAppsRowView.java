@@ -27,8 +27,8 @@ import android.widget.LinearLayout;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Launcher;
-import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.anim.AlphaUpdateListener;
 import com.android.launcher3.model.data.AppInfo;
 
 import java.util.ArrayList;
@@ -36,11 +36,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class PinnedAppsRowView extends HorizontalScrollView implements FloatingHeaderRow, SharedPreferences.OnSharedPreferenceChangeListener, AllAppsStore.OnUpdateListener {
+public class PinnedAppsRowView extends HorizontalScrollView implements FloatingHeaderRow,
+        SharedPreferences.OnSharedPreferenceChangeListener, AllAppsStore.OnUpdateListener,
+        DeviceProfile.OnDeviceProfileChangeListener {
 
-    private boolean mIsSetup;
+    private boolean mIsReloading;
     private int mExpectedHeight;
     private Launcher mLauncher;
+    private AllAppsStore mAppsStore;
     private FloatingHeaderView mParent;
     private LinearLayout mContainer;
 
@@ -66,6 +69,8 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
 
         if (mLauncher == null) {
             setVisibility(View.GONE);
+        } else {
+            mAppsStore = mLauncher.getActivityComponent().getAppsStore();
         }
 
         setFillViewport(true);
@@ -88,7 +93,8 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
         int availableWidth = width - getPaddingLeft() - getPaddingRight();
 
         DeviceProfile dp = mLauncher.getDeviceProfile();
-        int maxCols = dp.inv.numAllAppsColumns;
+        int maxCols = dp.getAllAppsProfile().getNumShownAllAppsColumns();
+        int cellHeight = dp.getAllAppsProfile().getCellHeightPx();
         int count = mContainer.getChildCount();
 
         if (count > 0 && availableWidth > 0 && maxCols > 0) {
@@ -99,10 +105,14 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
                 if (lp.width != itemWidth) {
                     lp.width = itemWidth;
                 }
+                if (lp.height != cellHeight) {
+                    lp.height = cellHeight;
+                }
             }
         }
 
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        super.onMeasure(widthMeasureSpec,
+                MeasureSpec.makeMeasureSpec(getExpectedHeight(), MeasureSpec.EXACTLY));
     }
 
     @Override
@@ -110,8 +120,9 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
         super.onAttachedToWindow();
         if (mLauncher == null) return;
         mLauncher.getSharedPrefs().registerOnSharedPreferenceChangeListener(this);
-        if (mLauncher.getAppsView() != null) {
-            mLauncher.getAppsView().getAppsStore().addUpdateListener(this);
+        mLauncher.addOnDeviceProfileChangeListener(this);
+        if (mAppsStore != null) {
+            mAppsStore.addUpdateListener(this);
         }
         reloadPinnedApps();
     }
@@ -121,9 +132,17 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
         super.onDetachedFromWindow();
         if (mLauncher == null) return;
         mLauncher.getSharedPrefs().unregisterOnSharedPreferenceChangeListener(this);
-        if (mLauncher.getAppsView() != null) {
-            mLauncher.getAppsView().getAppsStore().removeUpdateListener(this);
+        mLauncher.removeOnDeviceProfileChangeListener(this);
+        if (mAppsStore != null) {
+            mAppsStore.removeUpdateListener(this);
+            mAppsStore.unregisterIconContainer(mContainer);
         }
+    }
+
+    @Override
+    public void onDeviceProfileChanged(DeviceProfile dp) {
+        if (mLauncher == null) return;
+        reloadPinnedApps();
     }
 
     @Override
@@ -135,76 +154,90 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
     @Override
     public void setup(FloatingHeaderView parent, FloatingHeaderRow[] allRows, boolean tabsHidden) {
         mParent = parent;
-        mIsSetup = true;
-        if (mLauncher != null) {
+        if (mLauncher != null && !mIsReloading) {
             reloadPinnedApps();
         }
     }
 
     public void reloadPinnedApps() {
-        if (mLauncher == null) return;
-        int prevExpectedHeight = mExpectedHeight;
-        SharedPreferences prefs = mLauncher.getSharedPrefs();
-        boolean enabled = prefs.getBoolean("pref_pinned_apps_enabled", false);
+        if (mLauncher == null || mIsReloading) return;
+        mIsReloading = true;
+        try {
+            int prevExpectedHeight = mExpectedHeight;
+            SharedPreferences prefs = mLauncher.getSharedPrefs();
+            boolean enabled = prefs.getBoolean("pref_pinned_apps_enabled", false);
 
-        if (!enabled) {
+            Set<String> pinnedComponents = enabled
+                    ? prefs.getStringSet("pref_pinned_apps_list", new HashSet<>())
+                    : new HashSet<>();
+
+            if (!enabled || pinnedComponents.isEmpty() || mAppsStore == null) {
+                clearPinnedRow(prevExpectedHeight);
+                return;
+            }
+
+            AppInfo[] allApps = mAppsStore.getApps();
+            if (allApps.length == 0) {
+                clearPinnedRow(prevExpectedHeight);
+                return;
+            }
+
+            List<AppInfo> pinnedApps = new ArrayList<>();
+            UserHandle mainUser = Process.myUserHandle();
+
+            for (AppInfo info : allApps) {
+                if (info.componentName != null && mainUser.equals(info.user)
+                        && pinnedComponents.contains(info.componentName.flattenToString())) {
+                    pinnedApps.add(info);
+                }
+            }
+
+            // StringSet has no stable order, so sort by label for consistent placement.
+            pinnedApps.sort((a, b) -> {
+                String titleA = a.title != null ? a.title.toString() : "";
+                String titleB = b.title != null ? b.title.toString() : "";
+                return titleA.compareToIgnoreCase(titleB);
+            });
+
+            int itemsToBind = pinnedApps.size();
+            int cellHeight = mLauncher.getDeviceProfile().getAllAppsProfile().getCellHeightPx();
+
             mContainer.removeAllViews();
-            mExpectedHeight = 0;
-            setVisibility(View.GONE);
+            for (int i = 0; i < itemsToBind; i++) {
+                BubbleTextView icon = (BubbleTextView) mLauncher.getLayoutInflater().inflate(
+                        R.layout.all_apps_pinned_row_icon, mContainer, false);
+                icon.applyFromApplicationInfo(pinnedApps.get(i));
+                icon.setOnClickListener(mLauncher.getItemOnClickListener());
+                icon.setOnLongClickListener(mLauncher.getAllAppsItemLongClickListener());
+                icon.setLongPressTimeoutFactor(1f);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, cellHeight);
+                mContainer.addView(icon, lp);
+            }
+
+            boolean hasItems = itemsToBind > 0;
+            mExpectedHeight = hasItems ? getExpectedHeight() : 0;
+            setVisibility(hasItems ? View.VISIBLE : View.GONE);
+            if (hasItems) {
+                mAppsStore.registerIconContainer(mContainer);
+            } else {
+                mAppsStore.unregisterIconContainer(mContainer);
+            }
+
             if (mParent != null && mExpectedHeight != prevExpectedHeight) {
                 mParent.onHeightUpdated();
             }
-            return;
+        } finally {
+            mIsReloading = false;
         }
+    }
 
-        Set<String> pinnedComponents = prefs.getStringSet("pref_pinned_apps_list", new HashSet<>());
-        if (pinnedComponents.isEmpty()) {
-            mContainer.removeAllViews();
-            mExpectedHeight = 0;
-            setVisibility(View.GONE);
-            if (mParent != null && mExpectedHeight != prevExpectedHeight) {
-                mParent.onHeightUpdated();
-            }
-            return;
-        }
-
-        if (mLauncher.getAppsView() == null) {
-            return;
-        }
-
-        AllAppsStore store = mLauncher.getAppsView().getAppsStore();
-        AppInfo[] allApps = store.getApps();
-        if (allApps.length == 0) {
-            return;
-        }
-
-        List<AppInfo> pinnedApps = new ArrayList<>();
-        UserHandle mainUser = Process.myUserHandle();
-
-        for (AppInfo info : allApps) {
-            if (info.componentName != null && mainUser.equals(info.user)
-                    && pinnedComponents.contains(info.componentName.flattenToString())) {
-                pinnedApps.add(info);
-            }
-        }
-
-        int itemsToBind = pinnedApps.size();
-
+    private void clearPinnedRow(int prevExpectedHeight) {
         mContainer.removeAllViews();
-        for (int i = 0; i < itemsToBind; i++) {
-            BubbleTextView icon = (BubbleTextView) mLauncher.getLayoutInflater().inflate(
-                    R.layout.all_apps_pinned_row_icon, mContainer, false);
-            icon.applyFromApplicationInfo(pinnedApps.get(i));
-            icon.setOnClickListener(mLauncher.getItemOnClickListener());
-            icon.setOnLongClickListener(mLauncher.getAllAppsItemLongClickListener());
-            int height = mLauncher.getDeviceProfile().getAllAppsProfile().getCellHeightPx();
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, height);
-            mContainer.addView(icon, lp);
+        if (mAppsStore != null) {
+            mAppsStore.unregisterIconContainer(mContainer);
         }
-
-        mExpectedHeight = itemsToBind > 0 ? getExpectedHeight() : 0;
-        setVisibility(itemsToBind > 0 ? View.VISIBLE : View.GONE);
-
+        mExpectedHeight = 0;
+        setVisibility(View.GONE);
         if (mParent != null && mExpectedHeight != prevExpectedHeight) {
             mParent.onHeightUpdated();
         }
@@ -213,20 +246,8 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
     @Override
     public int getExpectedHeight() {
         if (mLauncher == null || mContainer.getChildCount() == 0) return 0;
-        DeviceProfile deviceProfile = mLauncher.getDeviceProfile();
-        int iconHeight = deviceProfile.getAllAppsProfile().getIconSizePx();
-        int iconPadding = deviceProfile.getAllAppsProfile().getIconDrawablePaddingPx();
-        int textHeight = com.android.launcher3.Utilities.calculateTextHeight(
-                deviceProfile.getAllAppsProfile().getIconTextSizePx());
-        int verticalPadding = getResources().getDimensionPixelSize(
-                R.dimen.all_apps_predicted_icon_vertical_padding);
-        int topRowExtraHeight = getResources().getDimensionPixelSize(
-                R.dimen.all_apps_search_top_row_extra_height);
-        int totalHeight = iconHeight + iconPadding + textHeight + verticalPadding * 2;
-        int extraHeight = LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE.get(getContext())
-                ? (textHeight + topRowExtraHeight) : topRowExtraHeight;
-        totalHeight += extraHeight;
-        return totalHeight + getPaddingTop() + getPaddingBottom();
+        int cellHeight = mLauncher.getDeviceProfile().getAllAppsProfile().getCellHeightPx();
+        return cellHeight + getPaddingTop() + getPaddingBottom();
     }
 
     @Override
@@ -246,7 +267,7 @@ public class PinnedAppsRowView extends HorizontalScrollView implements FloatingH
         }
         setAlpha(isScrolledOut ? 0 : 1);
         if (getVisibility() != View.GONE) {
-            com.android.launcher3.anim.AlphaUpdateListener.updateVisibility(this);
+            AlphaUpdateListener.updateVisibility(this);
         }
     }
 

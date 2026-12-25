@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.view.MenuItem;
 
@@ -15,10 +14,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.R;
+import com.android.launcher3.util.Executors;
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +30,7 @@ public class PinnedAppsActivity extends CollapsingToolbarBaseActivity {
     private PinnedAppsAdapter mAdapter;
     private Set<String> mPinnedAppsStr = new HashSet<>();
     private SharedPreferences mPrefs;
+    private volatile boolean mDestroyed;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -43,7 +43,13 @@ public class PinnedAppsActivity extends CollapsingToolbarBaseActivity {
         mRecyclerView = findViewById(R.id.pinned_apps_list);
         mRecyclerView.setLayoutManager(new LinearLayoutManager(this));
 
-        new LoadAppsTask().execute();
+        loadApps();
+    }
+
+    @Override
+    protected void onDestroy() {
+        mDestroyed = true;
+        super.onDestroy();
     }
 
     private void savePinnedApps() {
@@ -59,10 +65,12 @@ public class PinnedAppsActivity extends CollapsingToolbarBaseActivity {
         return super.onOptionsItemSelected(item);
     }
 
-    private class LoadAppsTask extends AsyncTask<Void, Void, List<PinnedAppsAdapter.AppEntry>> {
-        @Override
-        protected List<PinnedAppsAdapter.AppEntry> doInBackground(Void... voids) {
-            PackageManager pm = getPackageManager();
+    private void loadApps() {
+        PackageManager pm = getApplicationContext().getPackageManager();
+        Executors.UI_HELPER_EXECUTOR.execute(() -> {
+            if (mDestroyed) {
+                return;
+            }
             Intent intent = new Intent(Intent.ACTION_MAIN, null);
             intent.addCategory(Intent.CATEGORY_LAUNCHER);
 
@@ -70,25 +78,28 @@ public class PinnedAppsActivity extends CollapsingToolbarBaseActivity {
             List<PinnedAppsAdapter.AppEntry> entries = new ArrayList<>();
 
             for (ResolveInfo info : resolveInfos) {
+                if (info.activityInfo == null) {
+                    continue;
+                }
                 PinnedAppsAdapter.AppEntry entry = new PinnedAppsAdapter.AppEntry();
-                ComponentName cmp = new ComponentName(info.activityInfo.packageName, info.activityInfo.name);
+                ComponentName cmp = new ComponentName(
+                        info.activityInfo.packageName, info.activityInfo.name);
                 entry.componentName = cmp.flattenToString();
                 entry.label = info.loadLabel(pm).toString();
                 entry.icon = info.loadIcon(pm);
                 entries.add(entry);
             }
 
-            Collections.sort(entries, (a, b) -> a.label.compareToIgnoreCase(b.label));
-            return entries;
-        }
+            entries.sort((a, b) -> a.label.compareToIgnoreCase(b.label));
 
-        @Override
-        protected void onPostExecute(List<PinnedAppsAdapter.AppEntry> appEntries) {
-            if (isFinishing() || isDestroyed()) {
-                return;
-            }
-            mAdapter = new PinnedAppsAdapter(PinnedAppsActivity.this, appEntries, mPinnedAppsStr, PinnedAppsActivity.this::savePinnedApps);
-            mRecyclerView.setAdapter(mAdapter);
-        }
+            Executors.MAIN_EXECUTOR.execute(() -> {
+                if (mDestroyed || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                mAdapter = new PinnedAppsAdapter(
+                        entries, mPinnedAppsStr, PinnedAppsActivity.this::savePinnedApps);
+                mRecyclerView.setAdapter(mAdapter);
+            });
+        });
     }
 }
